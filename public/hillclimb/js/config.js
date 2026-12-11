@@ -56,7 +56,7 @@ window.HC = window.HC || {};
 
   // ---------- save ----------
   const KEY = 'zhc_save_v2';
-  const def = () => ({ coins: 300, owned: { jeep: true, viz: true }, up: {}, best: {}, veh: 'jeep', map: 'polonyna', muted: false, total: 0 });
+  const def = () => ({ coins: 300, owned: { jeep: true, viz: true }, up: {}, best: {}, veh: 'jeep', map: 'polonyna', muted: false, total: 0, mode: 'classic', advBest: {} });
   HC.save = def();
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');

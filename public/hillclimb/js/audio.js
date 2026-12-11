@@ -1,6 +1,12 @@
 'use strict';
 // WebAudio: synthesized engine (pitch follows RPM), coin / fuel / crash / landing SFX, quiet CC0 background music.
 (function (HC) {
+  HC.ENGINE_SOUND = {
+    jeep:    { w1: 'sawtooth', w2: 'sawtooth', mix2: 0.6, r2: 0.5, base: 40, span: 2.5, lp0: 260, lpK: 1300, lpT: 500, q: 3, drive: 2.5, lfoType: 'sine', lfo0: 7, lfoK: 10, depth: 0.25, vol: 0.13, osc: 1, nf0: 140, nfK: 380, nq: 1.4, nvol: 0.07 },
+    viz:     { w1: 'sine', w2: 'sine', mix2: 0, r2: 1, base: 30, span: 1, lp0: 200, lpK: 0, lpT: 0, q: 1, drive: 1, lfoType: 'square', lfo0: 3, lfoK: 22, depth: 0, vol: 0, osc: 0, nf0: 1700, nfK: 900, nq: 2.5, nvol: 0.16, rattle: true, creak: true },
+    tractor: { w1: 'square', w2: 'sawtooth', mix2: 0.5, r2: 0.5, base: 22, span: 1.6, lp0: 180, lpK: 600, lpT: 260, q: 5, drive: 3.5, lfoType: 'square', lfo0: 2.6, lfoK: 8, depth: 0.75, vol: 0.15, osc: 1, nf0: 90, nfK: 220, nq: 1.2, nvol: 0.09 },
+    moto:    { w1: 'sawtooth', w2: 'square', mix2: 0.45, r2: 1.01, base: 72, span: 3.4, lp0: 900, lpK: 3400, lpT: 900, q: 2, drive: 2, lfoType: 'square', lfo0: 26, lfoK: 45, depth: 0.3, vol: 0.075, osc: 1, nf0: 600, nfK: 1500, nq: 1, nvol: 0.04 },
+  };
   class Audio {
     constructor() { this.ctx = null; this.muted = !!HC.save.muted; this.tracks = {}; this.want = null; this.src = null; }
     unlock() {
@@ -53,30 +59,39 @@
 
     // ---------- engine ----------
     engineStart(kind) {
+      // distinct synthesized engine per vehicle, pitched by RPM: jeep growl, cart wooden rattle, tractor diesel chug, moto whine
       if (!this.ctx || this.eng) return;
-      const c = this.ctx, o1 = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator();
-      o1.type = 'sawtooth'; o2.type = 'square';
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; f.Q.value = 4;
-      const ws = c.createWaveShaper(); const cu = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cu[i] = Math.tanh(x * 3); } ws.curve = cu;
+      const c = this.ctx, P = HC.ENGINE_SOUND[kind] || HC.ENGINE_SOUND.jeep;
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator();
+      o1.type = P.w1; o2.type = P.w2; lfo.type = P.lfoType;
+      const g1 = c.createGain(); g1.gain.value = P.osc; const g2 = c.createGain(); g2.gain.value = P.osc * P.mix2;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = P.lp0; f.Q.value = P.q;
+      const ws = c.createWaveShaper(); const cu = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cu[i] = Math.tanh(x * P.drive); } ws.curve = cu;
+      const am = c.createGain(); am.gain.value = 1 - P.depth; const lg = c.createGain(); lg.gain.value = P.depth; lfo.connect(lg); lg.connect(am.gain);
       const g = c.createGain(); g.gain.value = 0;
-      const g2 = c.createGain(); g2.gain.value = 0.5;
-      const lg = c.createGain(); lg.gain.value = 0.25; lfo.frequency.value = 18; lfo.connect(lg); lg.connect(g2.gain);
-      o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(ws); ws.connect(g); g.connect(this.sfx);
-      // rumble noise
-      const ns = c.createBufferSource(); ns.buffer = this.noise; ns.loop = true; const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 180; nf.Q.value = 1.5;
-      const ng = c.createGain(); ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(this.sfx);
+      o1.connect(g1); o2.connect(g2); g1.connect(f); g2.connect(f); f.connect(ws); ws.connect(am); am.connect(g); g.connect(this.sfx);
+      // noise layer: exhaust rumble (motors) or wooden rattle (cart)
+      const ns = c.createBufferSource(); ns.buffer = this.noise; ns.loop = true; const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = P.nf0; nf.Q.value = P.nq;
+      const ng = c.createGain(); ng.gain.value = 0; ns.connect(nf); nf.connect(ng);
+      if (P.rattle) { const ra = c.createGain(); ra.gain.value = 0.2; const rl = c.createGain(); rl.gain.value = 0.8; lfo.connect(rl); rl.connect(ra.gain); ng.connect(ra); ra.connect(this.sfx); } else ng.connect(this.sfx);
+      // faint creak for the cart
+      let cr = null;
+      if (P.creak) { const co = c.createOscillator(), cg = c.createGain(), cl = c.createOscillator(), clg = c.createGain(); co.type = 'triangle'; co.frequency.value = 310; cl.frequency.value = 0.7; clg.gain.value = 60; cl.connect(clg); clg.connect(co.frequency); cg.gain.value = 0; co.connect(cg); cg.connect(this.sfx); co.start(); cl.start(); cr = { co, cl, cg }; }
       [o1, o2, lfo, ns].forEach(o => o.start());
-      this.eng = { o1, o2, lfo, f, g, ns, ng, nf, base: { jeep: 38, viz: 30, tractor: 24, moto: 52 }[kind] || 36 };
+      this.eng = { o1, o2, lfo, f, g, ns, ng, nf, cr, P };
     }
     engineUpdate(rpm, throttle, alive) {
-      const e = this.eng; if (!e) return; const t = this.ctx.currentTime;
-      const f = e.base * (1 + rpm * 2.6);
-      e.o1.frequency.setTargetAtTime(f, t, 0.05); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05); e.lfo.frequency.setTargetAtTime(f * 0.25, t, 0.05);
-      e.f.frequency.setTargetAtTime(300 + rpm * 1500 + throttle * 600, t, 0.05);
-      e.g.gain.setTargetAtTime(alive ? 0.09 + throttle * 0.08 + rpm * 0.05 : 0, t, 0.08);
-      e.ng.gain.setTargetAtTime(alive ? 0.05 + throttle * 0.06 : 0, t, 0.08); e.nf.frequency.setTargetAtTime(120 + rpm * 400, t, 0.05);
+      const e = this.eng; if (!e) return; const t = this.ctx.currentTime, P = e.P;
+      const fq = P.base * (1 + rpm * P.span);
+      e.o1.frequency.setTargetAtTime(fq, t, 0.05); e.o2.frequency.setTargetAtTime(fq * P.r2, t, 0.05);
+      e.lfo.frequency.setTargetAtTime(P.lfo0 + rpm * P.lfoK, t, 0.08);
+      e.f.frequency.setTargetAtTime(P.lp0 + rpm * P.lpK + throttle * P.lpT, t, 0.05);
+      e.g.gain.setTargetAtTime(alive ? P.vol * (0.55 + throttle * 0.3 + rpm * 0.25) : 0, t, 0.08);
+      e.ng.gain.setTargetAtTime(alive ? P.nvol * (P.rattle ? Math.min(1, rpm * 1.4) : 0.5 + throttle * 0.6) : 0, t, 0.08);
+      e.nf.frequency.setTargetAtTime(P.nf0 + rpm * P.nfK, t, 0.05);
+      if (e.cr) e.cr.cg.gain.setTargetAtTime(alive ? 0.012 * Math.min(1, rpm * 2) : 0, t, 0.2);
     }
-    engineStop() { const e = this.eng; if (!e) return; this.eng = null; const t = this.ctx.currentTime; e.g.gain.setTargetAtTime(0, t, 0.1); e.ng.gain.setTargetAtTime(0, t, 0.1); setTimeout(() => [e.o1, e.o2, e.lfo, e.ns].forEach(o => { try { o.stop(); } catch (x) {} }), 800); }
+    engineStop() { const e = this.eng; if (!e) return; this.eng = null; const t = this.ctx.currentTime; e.g.gain.setTargetAtTime(0, t, 0.08); e.ng.gain.setTargetAtTime(0, t, 0.08); if (e.cr) e.cr.cg.gain.setTargetAtTime(0, t, 0.08); setTimeout(() => [e.o1, e.o2, e.lfo, e.ns].concat(e.cr ? [e.cr.co, e.cr.cl] : []).forEach(o => { try { o.stop(); } catch (x) {} }), 600); }
 
     // ---------- sfx ----------
     tone(freq, dur, type, vol, when, slide) {
@@ -98,6 +113,42 @@
     bonus() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'square', 0.07, i * 0.07)); }
     lowFuel() { this.tone(880, 0.08, 'square', 0.06); this.tone(660, 0.1, 'square', 0.06, 0.1); }
     click() { this.tone(660, 0.05, 'triangle', 0.12); }
+    // ---------- adventure sfx ----------
+    jump(big) { this.tone(big ? 300 : 380, 0.16, 'square', 0.07, 0, big ? 620 : 820); }
+    stomp() { this.tone(520, 0.06, 'square', 0.1, 0, 260); this.tone(780, 0.1, 'square', 0.08, 0.05, 1200); this.noiseHit(0.08, 900, 0.15); }
+    step(v) { this.noiseHit(0.05, 500, v || 0.06); }
+    grab() { this.noiseHit(0.06, 1500, 0.12); this.tone(240, 0.06, 'triangle', 0.1); }
+    climb() { this.tone(330, 0.08, 'triangle', 0.1, 0, 520); this.noiseHit(0.08, 700, 0.1); }
+    thud(v) { this.noiseHit(0.12, 220, v || 0.2); this.tone(90, 0.12, 'sine', (v || 0.2) * 0.8, 0, 50); }
+    sprout() { [262, 330, 392, 523, 659].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.12, i * 0.05)); }
+    powerup() { [392, 494, 587, 784, 988, 1175].forEach((f, i) => this.tone(f, 0.1, 'square', 0.07, i * 0.055)); }
+    shrink() { [784, 587, 440, 330].forEach((f, i) => this.tone(f, 0.1, 'square', 0.07, i * 0.06)); }
+    hurt() { this.tone(330, 0.3, 'sawtooth', 0.12, 0, 110); this.noiseHit(0.2, 600, 0.2); }
+    star() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.09, 'square', 0.07, i * 0.07)); }
+    door() { this.noiseHit(0.1, 900, 0.2); this.tone(160, 0.1, 'square', 0.08, 0.04, 90); }
+    lever() { this.tone(200, 0.08, 'square', 0.1); this.noiseHit(0.15, 1200, 0.15); [392, 523, 659].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.12, 0.12 + i * 0.08)); }
+    whoosh() { this.noiseHit(0.25, 1800, 0.12, 0.5); }
+    charge() { this.tone(180, 0.6, 'sawtooth', 0.04, 0, 900); }
+    thunder() { this.noiseHit(0.9, 400, 0.6); this.noiseHit(0.15, 4000, 0.3); this.tone(60, 0.6, 'sine', 0.3, 0, 35); }
+    boss() { [220, 208, 196, 185].forEach((f, i) => this.tone(f, 0.22, 'sawtooth', 0.09, i * 0.18)); this.tone(110, 0.9, 'square', 0.06, 0.7); }
+    win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'square', 0.08, i * 0.09)); this.tone(1568, 0.4, 'triangle', 0.1, 0.5); }
+    siren(on) {
+      if (!this.ctx) return; const c = this.ctx;
+      if (on && !this.sir) {
+        const o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+        o.type = 'square'; o.frequency.value = 700; l.type = 'square'; l.frequency.value = 1.6; lg.gain.value = 140; l.connect(lg); lg.connect(o.frequency);
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0; g.gain.setTargetAtTime(0.035, c.currentTime, 0.2);
+        o.connect(f); f.connect(g); g.connect(this.sfx); o.start(); l.start(); this.sir = { o, l, g };
+      } else if (!on && this.sir) { const s = this.sir; this.sir = null; s.g.gain.setTargetAtTime(0, c.currentTime, 0.2); setTimeout(() => { try { s.o.stop(); s.l.stop(); } catch (e) {} }, 900); }
+    }
+    rumble(on) {
+      if (!this.ctx) return; const c = this.ctx;
+      if (on && !this.rum) {
+        const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160;
+        const g = c.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.sfx); s.start(); this.rum = { s, g };
+      } else if (!on && this.rum) { const r = this.rum; this.rum = null; r.g.gain.setTargetAtTime(0, c.currentTime, 0.3); setTimeout(() => { try { r.s.stop(); } catch (e) {} }, 1500); }
+    }
+    rumbleLevel(v) { if (this.rum) this.rum.g.gain.setTargetAtTime(0.5 * v, this.ctx.currentTime, 0.1); }
     buy() { this.tone(523, 0.08, 'square', 0.08); this.tone(784, 0.08, 'square', 0.08, 0.07); this.tone(1047, 0.2, 'square', 0.08, 0.14); }
   }
   HC.Audio = Audio;

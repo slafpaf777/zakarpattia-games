@@ -38,7 +38,20 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .tile em{display:block;font-style:normal;font-size:clamp(10px,2.8vh,13px);font-weight:700;color:#fff6df;opacity:.9;white-space:nowrap}
 .tile:active,.start:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1d1410}
 .start{flex:1.1;border-radius:16px;border:3px solid #1d1410;background:linear-gradient(#a8ff5a,#3aa01e 60%,#2a7a12);box-shadow:0 5px 0 #1c4d0c,inset 0 3px 0 rgba(255,255,255,.5);
-  font-size:clamp(24px,8vh,38px);font-weight:900;letter-spacing:1px;animation:pulse 1.6s ease-in-out infinite}
+  font-size:clamp(18px,6.4vh,30px);font-weight:900;letter-spacing:1px;animation:pulse 1.6s ease-in-out infinite;line-height:1.05;position:relative}
+.start small{display:block;font-size:clamp(9px,2.6vh,12px);letter-spacing:1px;opacity:.9}
+.start.adv{background:linear-gradient(#ffd27a,#ff7a1a 60%,#c44a0a);box-shadow:0 5px 0 #7a2a06,inset 0 3px 0 rgba(255,255,255,.5)}
+.start.adv:after{content:"НОВЕ!";position:absolute;top:-10px;right:-6px;background:#e3241b;color:#fff;font-size:11px;padding:2px 6px;border-radius:8px;border:2px solid #1d1410;transform:rotate(8deg)}
+.who{max-width:32vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(13px,4vh,17px);color:#fff}
+.lbtabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:4px 0 6px}
+.lbtabs button{padding:4px 10px;border-radius:12px;border:3px solid #1d1410;background:#cdbb98;font-weight:900;font-size:clamp(11px,3.4vh,14px);color:#2a1a0e}
+.lbtabs button.on{background:linear-gradient(#ffe27a,#e09a10)}
+.lbt{width:100%;max-width:440px;margin:0 auto;border-collapse:collapse;font-weight:800;font-size:clamp(12px,3.8vh,16px);text-align:left}
+.lbt td,.lbt th{padding:3px 8px;border-bottom:2px solid rgba(29,20,16,.15)}.lbt th{font-size:12px;opacity:.7}
+.lbt td:first-child{width:44px;text-align:center}.lbt td:last-child,.lbt th:last-child{text-align:right;white-space:nowrap}
+.lbt tr.me td{background:linear-gradient(#fff7c2,#f6d65e)}.lbt .nm{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lb .panel{max-height:96vh}.lbbody{max-height:58vh;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.ninput{width:min(320px,80vw);font:inherit;font-weight:800;font-size:20px;padding:8px 12px;border-radius:12px;border:3px solid #1d1410;margin:8px 0;-webkit-user-select:text;user-select:text;color:#1d1410}
 @keyframes pulse{50%{filter:brightness(1.12)}}
 /* ---- sheet ---- */
 .sheet{position:fixed;inset:0;background:rgba(10,20,30,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));z-index:5}
@@ -92,12 +105,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 <div id="menu" class="hidden">
   <div class="logo out"><small>Закарпатський</small><b>HILL <span>CLIMB</span></b><span class="orn"></span></div>
-  <div class="topr"><div class="pill"><i class="ci"></i><span id="m-coins">0</span></div><button class="rbtn" id="btn-sound">🔊</button><button class="rbtn" id="btn-credits">i</button></div>
+  <div class="topr"><button class="pill who" id="btn-name">👤 <span id="m-name">Вкажи ім’я</span></button><div class="pill"><i class="ci"></i><span id="m-coins">0</span></div><button class="rbtn" id="btn-lb">🏆</button><button class="rbtn" id="btn-sound">🔊</button><button class="rbtn" id="btn-credits">i</button></div>
   <div class="bottombar">
     <button class="tile out" id="tile-map"><small>КАРТА</small><span id="m-map"></span><em id="m-best"></em></button>
     <button class="tile out" id="tile-veh"><small>ТРАНСПОРТ</small><span id="m-veh"></span><em>змінити ›</em></button>
     <button class="tile out" id="tile-tune"><small>ТЮНІНГ</small><span>Гараж</span><em id="m-tune"></em></button>
-    <button class="start out" id="btn-start">СТАРТ ▶</button>
+    <button class="start adv out" id="btn-adv"><small>ЇЗДА · ПІШКИ · БОСИ</small>ПРИГОДА ▶</button>
+    <button class="start out" id="btn-start"><small>БЕЗКІНЕЧНИЙ ЗАЇЗД</small>КЛАСИКА ▶</button>
   </div>
 </div>
 
@@ -115,8 +129,21 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
   <div id="r-rec" class="rec hidden">НОВИЙ РЕКОРД!</div>
   <div class="rows"><span>Рекорд</span><b id="r-best"></b><span>Монети за заїзд</span><b id="r-coins"></b><span>Бонуси (сальто, політ)</span><b id="r-bonus"></b><span>Усього монет</span><b><i class="ci"></i><span id="r-total"></span></b></div>
   <div id="r-extra" style="font-weight:800;font-size:13px;opacity:.8"></div>
-  <div class="btns"><button class="btn green" id="r-again">↻ Ще раз</button><button class="btn" id="r-garage">Гараж</button><button class="btn" id="r-menu">Меню</button></div>
+  <div id="r-who" style="font-weight:800;font-size:13px;margin-top:2px"></div>
+  <div class="btns"><button class="btn green" id="r-again">↻ Ще раз</button><button class="btn" id="r-lb">🏆 Рейтинг</button><button class="btn" id="r-garage">Гараж</button><button class="btn" id="r-menu">Меню</button></div>
 </div></div>
+
+<div id="lb" class="modal hidden"><div class="panel"><h2>🏆 Рейтинг гравців</h2>
+  <div class="lbtabs" id="lb-tabs"></div>
+  <div class="lbbody"><table class="lbt"><thead><tr><th>Місце</th><th>Гравець</th><th>Рекорд</th></tr></thead><tbody id="lb-rows"></tbody></table></div>
+  <div id="lb-me" style="font-weight:800;font-size:13px;margin-top:6px"></div>
+  <div class="btns"><button class="btn green" id="lb-close">Гаразд</button></div></div></div>
+
+<div id="namebox" class="modal hidden"><div class="panel"><h2>Як тебе звати?</h2>
+  <div style="font-weight:700;font-size:14px">Ім’я показується в рейтингу гравців</div>
+  <input id="name-in" class="ninput" maxlength="32" autocomplete="nickname" placeholder="Твоє ім’я">
+  <div id="name-err" style="color:#c4161c;font-weight:800;font-size:13px;min-height:16px"></div>
+  <div class="btns"><button class="btn green" id="name-ok">Зберегти</button><button class="btn" id="name-cancel">Пізніше</button></div></div></div>
 
 <div id="credits" class="modal hidden"><div class="panel"><h2>Автори та ліцензії</h2>
   <div class="credits">
@@ -125,20 +152,24 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
   <p><b>Музика в заїзді:</b> «Determination — Anime Style Music», автор HydroGene (<a href="https://opengameart.org/content/determination-anime-style-music" target="_blank" rel="noopener">OpenGameArt</a>), CC0.</p>
   <p><b>Музика в меню:</b> «A sailor's chant», автор Thimras (<a href="https://opengameart.org/content/a-sailors-chant" target="_blank" rel="noopener">OpenGameArt</a>), CC0.</p>
   <p><b>Керування:</b> ГАЗ — права половина екрана, ГАЛЬМО — ліва (у повітрі газ нахиляє назад, гальмо — вперед). На комп’ютері: стрілки ← →, пауза — Esc.</p>
+  <p><b>Пригода:</b> 25–30 с їзди, потім зупинка — Ґазда йде пішки: ◀ ▶ іти, СТРИБОК (довше тримаєш — вище стрибаєш), ▲ ▼ драбина, стрибни до краю стіни — вхопишся й залізеш. Скрині б’ють головою знизу: білий гриб робить Ґазду більшим (зайвий удар), бануш — непереможність. Мухомори отруйні. Боси: Мольфар (Полонина), бус ТЦК (Село, під час їзди), лавина (Зимові Карпати), екскаватор (Кар’єр). На комп’ютері: стрілки/WASD, стрибок — пробіл.</p>
   </div>
   <div class="btns"><button class="btn green" id="credits-close">Гаразд</button></div></div></div>
 
 <div id="rotate" class="rotate hidden"><div class="ph"></div>Поверни телефон горизонтально<br><small style="font-size:15px;opacity:.85">так грати набагато зручніше</small><br><button class="btn" id="rot-ok" style="margin-top:18px">Грати так</button></div>
 
 <script src="vendor/planck.min.js"></script>
-<script src="js/config.js?v=2"></script>
-<script src="js/terrain.js?v=2"></script>
-<script src="js/physics.js?v=2"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/audio.js?v=2"></script>
-<script src="js/render.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
-<script src="js/ui.js?v=2"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/terrain.js?v=3"></script>
+<script src="js/physics.js?v=3"></script>
+<script src="js/art.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/render.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
+<script src="js/adventure.js?v=3"></script>
+<script src="js/advart.js?v=3"></script>
+<script src="js/online.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
 <script>
 (function () {
   const game = window.__hc = new HC.Game(document.getElementById('cv'));
@@ -147,6 +178,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
   if (q.get('map')) HC.save.map = q.get('map');
   if (q.get('veh')) HC.save.veh = q.get('veh');
   if (q.get('map') || q.get('veh')) HC.ui.toMenu();
+  HC.online.loadTelegram();
   document.getElementById('loading').classList.add('hidden');
   const loop = (t) => { try { game.frame(t); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

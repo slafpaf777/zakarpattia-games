@@ -8,7 +8,8 @@
   class Game {
     constructor(canvas) {
       this.R = new HC.Renderer(canvas); this.audio = new HC.Audio();
-      this.input = { gas: false, brake: false, kGas: false, kBrake: false, ptr: new Map() };
+      this.input = { gas: false, brake: false, kGas: false, kBrake: false, ptr: new Map(), left: false, right: false, jump: false, up: false, down: false, kL: false, kR: false, kU: false, kD: false, kJ: false };
+      this.mode = 'classic'; this.adv = null; this.ctrlOverride = null;
       this.parts = []; this.floats = []; this.state = 'boot'; this.time = 0; this.acc = 0;
       this.safe = { l: 0, r: 0 };
       this.bindInput(canvas);
@@ -29,7 +30,7 @@
       this.fuel = 1; this.dist = 0; this.runCoins = 0; this.bonus = 0; this.dead = false; this.deadT = 0; this.outT = 0; this.flipT = 0;
       this.airT = 0; this.airRot = 0; this.wheelieT = 0; this.rpm = 0; this.speed = 0; this.smokeT = 0; this.lowBeep = 0; this.maxAir = 0; this.flips = 0;
       this.coinIdx = 0; this.fuelIdx = 0;
-      this.car = { id: vehId, def: this.vdef, x: 0, y: 0, a: 0, wheels: this.ph.wheels.map(() => ({ x: 0, y: 0, a: 0 })), headOff: [0, 0], hv: [0, 0] };
+      this.car = { id: vehId, def: this.vdef, x: 0, y: 0, a: 0, wheels: this.ph.wheels.map(() => ({ x: 0, y: 0, a: 0 })), headOff: [0, 0], hv: [0, 0], empty: false };
       this.prev = null; this.snap(); this.prev = this.cur; this.interp(1);
       this.cam = { x: this.car.x, y: this.car.y, viewH: 7.2, yRel: 0, shake: 0 };
       this.lastV = { x: 0, y: 0 };
@@ -44,11 +45,14 @@
       c.x = lerp(a.x, b.x, t); c.y = lerp(a.y, b.y, t); c.a = lerp(a.a, b.a, t);
       b.w.forEach((w, i) => { const pw = a.w[i]; c.wheels[i].x = lerp(pw[0], w[0], t); c.wheels[i].y = lerp(pw[1], w[1], t); c.wheels[i].a = lerp(pw[2], w[2], t); });
     }
-    menu(mapId, vehId) { this.load(mapId, vehId); this.state = 'menu'; this.audio.engineStop(); this.audio.play('menu'); }
-    start(mapId, vehId) {
+    menu(mapId, vehId) { this.adv = null; this.mode = 'classic'; this.ctrlOverride = null; this.load(mapId, vehId); this.state = 'menu'; this.audio.engineStop(); this.audio.play('menu'); }
+    start(mapId, vehId, mode) {
+      this.adv = null; this.ctrlOverride = null; this.mode = mode === 'adv' ? 'adv' : 'classic';
       this.load(mapId, vehId); this.state = 'play'; this.acc = 0;
       this.audio.unlock(); this.audio.engineStart(vehId); this.audio.play('run');
+      if (HC.online) HC.online.startRun();
       this.floats.push({ text: 'Вперед! Тисни ГАЗ', screen: true, big: true, life: 1.6, col: '#b6ff7a' });
+      if (this.mode === 'adv') this.adv = new HC.Adventure(this);
     }
     pause() { if (this.state !== 'play') return; this.state = 'pause'; this.audio.engineUpdate(0, 0, false); HC.ui && HC.ui.showPause(); }
     resume() { if (this.state !== 'pause') return; this.state = 'play'; this.acc = 0; this.lastT = performance.now(); }
@@ -58,39 +62,54 @@
       const I = this.input;
       const zone = (x, y) => {
         const pr = this.R.pauseRect; if (this.state === 'play' && pr && x >= pr[0] && x <= pr[0] + pr[2] && y >= pr[1] && y <= pr[1] + pr[3]) return 'pause';
+        if (this.adv && this.adv.footActive) return HC.footZone(this.R, x, y);
         return x < this.R.W / 2 ? 'brake' : 'gas';
       };
-      const upd = () => { let g = I.kGas, b = I.kBrake; for (const z of I.ptr.values()) { if (z === 'gas') g = true; if (z === 'brake') b = true; } I.gas = g; I.brake = b; };
+      const upd = () => {
+        let g = I.kGas, b = I.kBrake, l = I.kL, r = I.kR, j = I.kJ, u = I.kU, d = I.kD;
+        for (const z of I.ptr.values()) { if (z === 'gas') g = true; if (z === 'brake') b = true; if (z === 'left') l = true; if (z === 'right') r = true; if (z === 'jump') j = true; if (z === 'up') u = true; if (z === 'down') d = true; }
+        I.gas = g; I.brake = b; I.left = l; I.right = r; I.jump = j; I.up = u; I.down = d;
+      };
+      this.updInput = upd;
       cv.addEventListener('pointerdown', (e) => {
         e.preventDefault(); this.audio.unlock();
         if (this.state !== 'play') return;
         const z = zone(e.clientX, e.clientY);
         if (z === 'pause') { this.pause(); return; }
+        if (!z) return;
         I.ptr.set(e.pointerId, z); upd();
         try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       });
-      cv.addEventListener('pointermove', (e) => { if (!I.ptr.has(e.pointerId)) return; const z = zone(e.clientX, e.clientY); if (z !== 'pause') { I.ptr.set(e.pointerId, z); upd(); } });
+      cv.addEventListener('pointermove', (e) => { if (!I.ptr.has(e.pointerId)) return; const z = zone(e.clientX, e.clientY); if (z !== 'pause') { if (z) I.ptr.set(e.pointerId, z); else I.ptr.delete(e.pointerId); upd(); } });
       const end = (e) => { I.ptr.delete(e.pointerId); upd(); };
       cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
       ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach(ev => cv.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
       document.addEventListener('gesturestart', (e) => e.preventDefault());
       const key = (e, down) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         const k = e.key;
+        // on-foot keys (adventure); the classic gas/brake mapping below is unchanged
+        if (k === 'ArrowLeft' || k === 'a' || k === 'A') I.kL = down;
+        if (k === 'ArrowRight' || k === 'd' || k === 'D') I.kR = down;
+        if (k === 'ArrowUp' || k === 'w' || k === 'W') I.kU = down;
+        if (k === 'ArrowDown' || k === 's' || k === 'S') I.kD = down;
+        if (k === ' ' || k === 'z' || k === 'Z' || k === 'x' || k === 'X' || k === 'k' || k === 'K') { I.kJ = down; e.preventDefault(); }
         if (k === 'ArrowRight' || k === 'd' || k === 'D' || k === 'ArrowUp' || k === 'w') { I.kGas = down; e.preventDefault(); }
         else if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ArrowDown' || k === 's') { I.kBrake = down; e.preventDefault(); }
         else if (down && (k === 'Escape' || k === 'p' || k === 'P')) { if (this.state === 'play') this.pause(); else if (this.state === 'pause') HC.ui.hidePause(); }
         upd();
       };
       window.addEventListener('keydown', (e) => key(e, true)); window.addEventListener('keyup', (e) => key(e, false));
-      window.addEventListener('blur', () => { I.kGas = I.kBrake = false; I.ptr.clear(); upd(); });
+      window.addEventListener('blur', () => { I.kGas = I.kBrake = I.kL = I.kR = I.kU = I.kD = I.kJ = false; I.ptr.clear(); upd(); });
     }
 
     // ---------------- simulation ----------------
     stepRun() {
-      const ph = this.ph, ch = ph.chassis, I = this.input, alive = !this.dead && this.state === 'play';
+      const ph = this.ph, ch = ph.chassis, I = this.ctrlOverride || this.input, alive = !this.dead && this.state === 'play';
       const hasFuel = this.fuel > 0;
       const gas = alive && I.gas && hasFuel, brake = alive && I.brake;
       ph.control(gas, brake, hasFuel && alive);
+      if (this.ctrlOverride && this.ctrlOverride.hold) for (const j of ph.joints) { j.enableMotor(true); j.setMotorSpeed(0); j.setMaxMotorTorque(ph.torque * 4); } // adventure cutscene parking brake
       ph.step(DT); this.snap();
       const p = ch.getPosition(), v = ch.getLinearVelocity(), ang = ch.getAngle();
       this.speed = v.x; const sp = Math.hypot(v.x, v.y);
@@ -189,6 +208,14 @@
       if (this.state !== 'play') return;
       this.state = 'result'; this.audio.engineStop(); this.audio.play('menu');
       const m = this.map.id, v = this.vdef.id, d = Math.floor(this.dist);
+      if (HC.online) this.submitP = HC.online.submit(m, this.mode, d);
+      if (this.adv) {
+        const A = this.adv; this.audio.siren(false); this.audio.rumble(false);
+        const ab = HC.save.advBest || (HC.save.advBest = {}), pb = ab[m] || 0, rec = d > pb; if (rec) ab[m] = d;
+        HC.save.total = (HC.save.total || 0) + d; HC.persist();
+        HC.ui && HC.ui.showResult({ reason: this.deadReason, kind: this.deadKind, dist: d, best: Math.max(pb, d), record: rec && pb > 0, firstRecord: rec, coins: this.runCoins, bonus: this.bonus, flips: this.flips, air: this.maxAir, adv: { segs: A.segsDone, bosses: A.bosses, seg: A.seg } });
+        return;
+      }
       const prevBest = HC.best(m, v), rec = d > prevBest;
       if (rec) { HC.save.best[m] = HC.save.best[m] || {}; HC.save.best[m][v] = d; }
       HC.save.total = (HC.save.total || 0) + d; HC.persist();
@@ -199,16 +226,18 @@
     frame(now) {
       const dtr = Math.min(0.1, Math.max(0, (now - (this.lastT || now)) / 1000)); this.lastT = now;
       if (!this.ph) return;
+      if (this.adv) this.adv.tick(dtr);
+      if (this.adv && this.adv.footActive) { this.frameFoot(dtr); return; }
       if (this.state === 'play' || this.state === 'menu') {
         this.acc += dtr; let n = 0;
-        while (this.acc >= DT && n < 5) { this.stepRun(); this.acc -= DT; n++; this.updParts(DT); }
+        while (this.acc >= DT && n < 5) { this.stepRun(); if (this.adv) this.adv.stepDrive(DT); this.acc -= DT; n++; this.updParts(DT); }
         if (n === 5) this.acc = 0;
         if (this.dead && this.state === 'play') { this.deadT += dtr; if (this.deadT > 1.9) this.finish(); }
         this.time += dtr;
       }
       this.interp(this.state === 'play' || this.state === 'menu' ? Math.min(1, this.acc / DT) : 1);
       // engine sound
-      if (this.state === 'play') this.audio.engineUpdate(this.rpm, this.input.gas && this.fuel > 0 && !this.dead ? 1 : 0, !this.dead && this.fuel > 0);
+      if (this.state === 'play') this.audio.engineUpdate(this.rpm, (this.ctrlOverride || this.input).gas && this.fuel > 0 && !this.dead ? 1 : 0, !this.dead && this.fuel > 0);
       // camera
       const R = this.R, c = this.car, cam = this.cam, k = 1 - Math.exp(-dtr * 6);
       if (this.state === 'menu') {
@@ -216,11 +245,13 @@
         cam.x = lerp(cam.x, c.x, k); cam.y = lerp(cam.y, c.y + 0.35, k);
       } else {
         const v = this.ph.chassis.getLinearVelocity(), spd = Math.hypot(v.x, v.y);
-        cam.viewH = lerp(cam.viewH, 7.6 + Math.min(spd, 24) * 0.14, 1 - Math.exp(-dtr * 1.5));
+        const vh = 7.6 + (spd < 0.15 ? 0 : Math.min(spd, 24) * 0.14); cam.viewH = lerp(cam.viewH, vh, 1 - Math.exp(-dtr * 1.5)); if (Math.abs(cam.viewH - vh) < 0.002) cam.viewH = vh;
         const s = Math.min(R.H, R.W * 0.62) / cam.viewH;
         const tx = c.x + (R.W * 0.5 - R.W * 0.36) / s + Math.max(-2, Math.min(4, v.x * 0.22));
         const ahead = this.terrain.hs(c.x + 7 + Math.max(0, v.x) * 0.3) + 1.2, ty = lerp(c.y, ahead, 0.4) + cam.viewH * 0.03;
         cam.x = lerp(cam.x, tx, 1 - Math.exp(-dtr * 7)); cam.y = lerp(cam.y, ty, 1 - Math.exp(-dtr * 4));
+        // settle exactly once close (no endless sub-pixel drift when the vehicle has stopped)
+        if (Math.abs(cam.x - tx) < 0.004) cam.x = tx; if (Math.abs(cam.y - ty) < 0.004) cam.y = ty;
       }
       cam.yRel = cam.y - this.y0;
       const shake = cam.shake; if (shake > 0) cam.shake = Math.max(0, shake - dtr);
@@ -228,6 +259,24 @@
       for (const f of this.floats) { f.life -= dtr; if (!f.screen) f.y += (f.vy || 0) * dtr; }
       this.floats = this.floats.filter(f => f.life > 0);
       R.draw(this, this.time);
+      cam.x = saved[0]; cam.y = saved[1];
+    }
+    frameFoot(dtr) { // adventure on-foot segment: fixed-step platformer + its own camera
+      const A = this.adv;
+      if (this.state === 'play') {
+        this.acc += dtr; let n = 0;
+        while (this.acc >= DT && n < 5 && A.footActive) { A.stepFoot(DT); this.updParts(DT); this.acc -= DT; n++; }
+        if (n === 5) this.acc = 0;
+        if (this.dead) { this.deadT += dtr; if (this.deadT > 1.9) this.finish(); }
+        this.time += dtr;
+      }
+      if (!A.footActive) return;
+      A.footCamera(dtr);
+      const cam = this.cam, shake = cam.shake; if (shake > 0) cam.shake = Math.max(0, shake - dtr);
+      const saved = [cam.x, cam.y]; if (shake > 0) { cam.x += (Math.random() - 0.5) * shake * 0.6; cam.y += (Math.random() - 0.5) * shake * 0.6; }
+      for (const f of this.floats) { f.life -= dtr; if (!f.screen) f.y += (f.vy || 0) * dtr; }
+      this.floats = this.floats.filter(f => f.life > 0);
+      this.R.draw(this, this.time);
       cam.x = saved[0]; cam.y = saved[1];
     }
     updParts(dt) {

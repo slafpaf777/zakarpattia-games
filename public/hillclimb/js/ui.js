@@ -30,7 +30,16 @@
 
   UI.init = (game) => {
     G = game;
-    $('btn-start').onclick = () => { G.audio.unlock(); G.audio.click(); UI.startRun(); };
+    $('btn-start').onclick = () => { G.audio.unlock(); G.audio.click(); UI.startRun('classic'); };
+    $('btn-adv').onclick = () => { G.audio.unlock(); G.audio.click(); UI.startRun('adv'); };
+    $('btn-lb').onclick = () => { G.audio.unlock(); G.audio.click(); UI.showBoard(); };
+    $('r-lb').onclick = () => { G.audio.click(); UI.showBoard(); };
+    $('lb-close').onclick = () => { G.audio.click(); $('lb').classList.add('hidden'); };
+    $('btn-name').onclick = () => { G.audio.unlock(); G.audio.click(); UI.askName(); };
+    $('name-ok').onclick = () => { if (HC.online.setName($('name-in').value)) { $('namebox').classList.add('hidden'); G.audio.buy(); if (!$('lb').classList.contains('hidden')) UI.showBoard(UI.lbMap); } else $('name-err').textContent = 'Мінімум 2 літери'; };
+    $('name-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('name-ok').onclick(); });
+    $('name-cancel').onclick = () => $('namebox').classList.add('hidden');
+    HC.online.listeners.push(() => UI.refresh());
     $('tile-map').onclick = () => { G.audio.unlock(); G.audio.click(); UI.sheet('map'); };
     $('tile-veh').onclick = () => { G.audio.unlock(); G.audio.click(); UI.sheet('veh'); };
     $('tile-tune').onclick = () => { G.audio.unlock(); G.audio.click(); UI.sheet('tune'); };
@@ -39,9 +48,9 @@
     $('btn-credits').onclick = () => { G.audio.unlock(); $('credits').classList.remove('hidden'); };
     $('credits-close').onclick = () => $('credits').classList.add('hidden');
     $('p-resume').onclick = () => UI.hidePause();
-    $('p-restart').onclick = () => { $('pause').classList.add('hidden'); G.audio.engineStop(); UI.startRun(); };
-    $('p-menu').onclick = () => { $('pause').classList.add('hidden'); UI.toMenu(); };
-    $('r-again').onclick = () => { $('result').classList.add('hidden'); UI.startRun(); };
+    $('p-restart').onclick = () => { $('pause').classList.add('hidden'); G.audio.engineStop(); G.audio.siren(false); G.audio.rumble(false); UI.startRun(UI.mode); };
+    $('p-menu').onclick = () => { $('pause').classList.add('hidden'); G.audio.siren(false); G.audio.rumble(false); UI.toMenu(); };
+    $('r-again').onclick = () => { $('result').classList.add('hidden'); UI.startRun(UI.mode); };
     $('r-garage').onclick = () => { $('result').classList.add('hidden'); UI.toMenu(); UI.sheet('tune'); };
     $('r-menu').onclick = () => { $('result').classList.add('hidden'); UI.toMenu(); };
     $('rot-ok').onclick = () => { UI.rotDismissed = true; UI.checkRot(); };
@@ -54,9 +63,28 @@
     $('hud-layer').classList.add('hidden');
     G.menu(HC.save.map, HC.save.veh); $('menu').classList.remove('hidden'); UI.refresh();
   };
-  UI.startRun = () => {
+  UI.startRun = (mode) => {
     $('menu').classList.add('hidden'); $('sheet').classList.add('hidden');
-    G.start(HC.save.map, HC.save.veh);
+    UI.mode = mode === 'adv' ? 'adv' : 'classic'; HC.save.mode = UI.mode; HC.persist();
+    G.start(HC.save.map, HC.save.veh, UI.mode);
+  };
+  UI.mode = HC.save.mode === 'adv' ? 'adv' : 'classic';
+  UI.askName = () => { $('name-in').value = (HC.online && HC.online.name) || ''; $('name-err').textContent = ''; $('namebox').classList.remove('hidden'); setTimeout(() => { try { $('name-in').focus(); } catch (e) {} }, 50); };
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  UI.showBoard = async (map) => {
+    map = map || UI.lbMap || HC.save.map; UI.lbMap = map;
+    $('lb').classList.remove('hidden');
+    const tabs = [['all', 'Усі карти']].concat(HC.MAPS.map(m => [m.id, m.name]));
+    $('lb-tabs').innerHTML = tabs.map(([id, n]) => `<button data-m="${id}" class="${id === map ? 'on' : ''}">${esc(n)}</button>`).join('');
+    $('lb-tabs').querySelectorAll('button').forEach(b => b.onclick = () => { G.audio.click(); UI.showBoard(b.dataset.m); });
+    $('lb-rows').innerHTML = '<tr><td colspan="3" style="text-align:center">Завантаження…</td></tr>';
+    const r = await HC.online.board(map);
+    if (UI.lbMap !== map) return;
+    if (!r || !r.rows) { $('lb-rows').innerHTML = '<tr><td colspan="3" style="text-align:center">Немає зв’язку з сервером</td></tr>'; $('lb-me').textContent = ''; return; }
+    $('lb-rows').innerHTML = r.rows.length ? r.rows.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : x.place}</td><td class="nm">${esc(x.name)}</td><td>${HC.fmt(x.best)} м</td></tr>`).join('') : '<tr><td colspan="3" style="text-align:center">Ще ніхто не грав — будь першим!</td></tr>';
+    const nm = HC.online.name;
+    $('lb-me').innerHTML = !nm ? 'Вкажи ім’я, щоб потрапити в рейтинг: <a href="#" id="lb-name" style="color:#2b6bd6">ввести ім’я</a>' : (r.me ? `Ти: <b>${esc(r.me.name)}</b> — ${r.me.place} місце з ${r.total}, ${HC.fmt(r.me.best)} м` : `Ти: <b>${esc(nm)}</b>`);
+    const ln = $('lb-name'); if (ln) ln.onclick = (e) => { e.preventDefault(); UI.askName(); };
   };
   UI.refresh = () => {
     $('m-coins').textContent = HC.fmt(HC.save.coins); $('s-coins').textContent = HC.fmt(HC.save.coins);
@@ -66,6 +94,7 @@
     const lv = HC.UPGRADES.reduce((a, u) => a + HC.upLvl(v.id, u.id), 0);
     $('m-tune').textContent = 'Рівень ' + lv + ' / ' + HC.UPGRADES.length * HC.MAX_LVL;
     $('btn-sound').textContent = G.audio.muted ? '🔇' : '🔊';
+    $('m-name').textContent = (HC.online && HC.online.name) || 'Вкажи ім’я';
   };
   UI.sheet = (kind) => {
     const body = $('sheet-body'); body.innerHTML = ''; $('sheet').classList.remove('hidden'); $('menu').classList.add('hidden');
@@ -121,7 +150,11 @@
     $('r-best').textContent = HC.fmt(r.best) + ' м';
     $('r-coins').textContent = '+' + HC.fmt(r.coins);
     $('r-bonus').textContent = '+' + HC.fmt(r.bonus);
-    $('r-extra').textContent = (r.flips ? 'Сальто: ' + r.flips + '  ' : '') + (r.air > 0.5 ? 'Найдовший політ: ' + r.air.toFixed(1) + ' с' : '');
+    $('r-extra').textContent = (r.adv ? 'Пригода · ділянок пройдено: ' + r.adv.segs + ' · босів переможено: ' + r.adv.bosses + '  ' : '') + (r.flips ? 'Сальто: ' + r.flips + '  ' : '') + (r.air > 0.5 ? 'Найдовший політ: ' + r.air.toFixed(1) + ' с' : '');
+    const nm = HC.online && HC.online.name;
+    $('r-who').textContent = nm ? 'Гравець: ' + nm : '';
+    if (!nm && !UI.askedName) { UI.askedName = true; setTimeout(UI.askName, 700); }
+    if (nm && G.submitP) G.submitP.then(x => { if (x && x.rank) $('r-who').textContent = 'Гравець: ' + nm + ' · місце в рейтингу: ' + x.rank; });
     $('r-total').textContent = HC.fmt(HC.save.coins);
     setTimeout(() => $('result').classList.remove('hidden'), 50);
   };

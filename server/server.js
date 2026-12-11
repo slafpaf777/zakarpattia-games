@@ -4,6 +4,11 @@
 //   POST /api/run/start            -> {runId}            (server remembers start time for anti-cheat)
 //   POST /api/score {runId,nick,distance,coins,durationMs} -> {ok, best, rank}
 //   GET  /api/leaderboard?limit=50 -> {rows:[{nick,distance,coins,date}]}
+// Hill Climb (separate board, data/hc_leaderboard.json):
+//   POST /api/hc/register {pid,name}                       -> {ok, player}   (auto, score 0)
+//   POST /api/hc/run/start {pid}                           -> {runId}
+//   POST /api/hc/score {runId,pid,name,map,mode,distance}  -> {ok,best,rank,newRecord}
+//   GET  /api/hc/leaderboard?map=polonyna|all&limit=50&pid= -> {rows:[{place,name,best,me}], me}
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -39,6 +44,80 @@ function saveBoard() {
     fs.writeFileSync(tmp, JSON.stringify(board));
     fs.renameSync(tmp, LB_FILE);
   }, 200);
+}
+
+// ---------- Hill Climb board ----------
+const HC_FILE = path.join(DATA_DIR, 'hc_leaderboard.json');
+const HC_MAPS = ['polonyna', 'village', 'winter', 'quarry'];
+const HC_MAX_SPEED = 26; // m/s — faster than any upgraded vehicle on any map (~21 m/s measured)
+let hcBoard = {};
+try { hcBoard = JSON.parse(fs.readFileSync(HC_FILE, 'utf8')) || {}; } catch { hcBoard = {}; }
+let hcTimer = null;
+function saveHc() { clearTimeout(hcTimer); hcTimer = setTimeout(() => { const tmp = HC_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(hcBoard)); fs.renameSync(tmp, HC_FILE); }, 200); }
+const hcRuns = new Map(); // runId -> {start, pid, used}
+const validPid = (p) => typeof p === 'string' && /^(tg:\d{1,15}|dev:[a-f0-9]{16,32})$/.test(p);
+function cleanName(n) {
+  if (typeof n !== 'string') return null;
+  n = n.normalize('NFC').replace(/[\u0000-\u001f<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim();
+  if (n.length < 2 || n.length > 32) return null;
+  return n;
+}
+function hcBest(p, map) { return map === 'all' ? Math.max(0, ...HC_MAPS.map(m => p.best[m] || 0)) : (p.best[map] || 0); }
+function hcRows(map) {
+  return Object.entries(hcBoard).map(([pid, p]) => ({ pid, name: p.name, best: hcBest(p, map), t: p.t || 0 }))
+    .sort((a, b) => b.best - a.best || a.t - b.t || (a.name < b.name ? -1 : 1));
+}
+setInterval(() => { const now = Date.now(); for (const [id, r] of hcRuns) if (now - r.start > 6 * 3600e3) hcRuns.delete(id); }, 60000).unref();
+
+async function handleHc(req, res, url, ip) {
+  const route = url.pathname.slice('/api/hc'.length);
+  if (route === '/leaderboard' && req.method === 'GET') {
+    if (rateLimited('hcget:' + ip, 120)) return send(res, 429, { error: 'rate' });
+    let map = url.searchParams.get('map') || 'all'; if (map !== 'all' && !HC_MAPS.includes(map)) return send(res, 400, { error: 'bad_map' });
+    const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
+    const pid = url.searchParams.get('pid');
+    const all = hcRows(map); let me = null;
+    const rows = all.slice(0, limit).map((r, i) => ({ place: i + 1, name: r.name, best: r.best, me: r.pid === pid }));
+    const mi = validPid(pid) ? all.findIndex(r => r.pid === pid) : -1;
+    if (mi >= 0) me = { place: mi + 1, name: all[mi].name, best: all[mi].best };
+    return send(res, 200, { map, rows, me, total: all.length });
+  }
+  if (req.method !== 'POST') return send(res, 404, { error: 'not_found' });
+  if (rateLimited('hc:' + ip, 40)) return send(res, 429, { error: 'rate' });
+  let b; try { b = await readBody(req, 2048); } catch { return send(res, 400, { error: 'bad_json' }); }
+  if (!validPid(b.pid)) return send(res, 400, { error: 'bad_pid' });
+  if (route === '/register') {
+    const name = cleanName(b.name); if (!name) return send(res, 400, { error: 'bad_name' });
+    const p = hcBoard[b.pid];
+    if (!p) { if (Object.keys(hcBoard).length > 50000) return send(res, 507, { error: 'full' }); hcBoard[b.pid] = { name, best: {}, t: Date.now() }; }
+    else p.name = name;
+    saveHc();
+    return send(res, 200, { ok: true, player: { name, best: hcBoard[b.pid].best } });
+  }
+  if (route === '/run/start') {
+    const runId = crypto.randomBytes(12).toString('hex');
+    hcRuns.set(runId, { start: Date.now(), pid: b.pid, used: false });
+    return send(res, 200, { runId });
+  }
+  if (route === '/score') {
+    const name = cleanName(b.name); if (!name) return send(res, 400, { error: 'bad_name' });
+    if (!HC_MAPS.includes(b.map)) return send(res, 400, { error: 'bad_map' });
+    const run = hcRuns.get(b.runId);
+    if (!run || run.used || run.pid !== b.pid) return send(res, 400, { error: 'bad_run' });
+    run.used = true;
+    const distance = Math.floor(Number(b.distance));
+    if (!Number.isFinite(distance) || distance < 0 || distance > 200000) return send(res, 400, { error: 'bad_distance' });
+    const elapsed = (Date.now() - run.start) / 1000, limitD = elapsed * HC_MAX_SPEED + 40;
+    if (distance > limitD) return send(res, 422, { error: 'implausible', limit: Math.floor(limitD) });
+    let p = hcBoard[b.pid]; if (!p) p = hcBoard[b.pid] = { name, best: {}, t: Date.now() };
+    p.name = name;
+    const prev = p.best[b.map] || 0, rec = distance > prev;
+    if (rec) { p.best[b.map] = distance; p.t = Date.now(); }
+    saveHc();
+    const rows = hcRows(b.map), rank = rows.findIndex(r => r.pid === b.pid) + 1;
+    return send(res, 200, { ok: true, best: p.best[b.map] || 0, rank, newRecord: rec });
+  }
+  return send(res, 404, { error: 'not_found' });
 }
 
 const runs = new Map(); // runId -> {start, ip, used}
@@ -96,6 +175,7 @@ function topRows(limit) {
 async function handleApi(req, res, url) {
   const ip = clientIp(req);
   if (url.pathname === '/api/health') return send(res, 200, { ok: true });
+  if (url.pathname.startsWith('/api/hc/')) return handleHc(req, res, url, ip);
   if (url.pathname === '/api/leaderboard' && req.method === 'GET') {
     const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
     return send(res, 200, { rows: topRows(limit), total: Object.keys(board).length });

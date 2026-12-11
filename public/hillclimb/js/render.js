@@ -53,10 +53,10 @@
       if (alpha !== undefined) g.globalAlpha = 1;
     }
 
-    draw(G, time) {
-      const g = this.g, W = this.W, H = this.H, m = G.map, A = this.mapAssets(m), cam = G.cam;
-      this.setCam(cam);
-      const s = this.s, dpr = this.dpr;
+    drawBack(G, A, time) { // sky, sun, clouds, parallax hills (shared by driving and on-foot views)
+      // parallax uses a FIXED reference scale (px per metre at base zoom), so layer offsets depend only on camera world x/y —
+      // never on the speed-dependent zoom (that made mountains slide backwards when the car slowed down).
+      const g = this.g, W = this.W, H = this.H, m = G.map, cam = G.cam, s = Math.min(H, W * 0.62) / 7.6, dpr = this.dpr;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       // sky
       if (!this.skyGrad || this.skyMap !== m.id) { const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, m.sky[0]); sg.addColorStop(0.55, m.sky[1]); sg.addColorStop(1, m.sky[2]); this.skyGrad = sg; this.skyMap = m.id; }
@@ -68,7 +68,7 @@
       // clouds
       const cw = 3200 * (H / 400);
       for (let i = 0; i < 5; i++) {
-        const c = this.clouds[i % 3], k = (0.45 + (i % 3) * 0.15) * H / 400;
+        const c = this.clouds[i % 3]; if (!c) continue; const k = (0.45 + (i % 3) * 0.15) * H / 400;
         let x = (i * 700 * H / 400 - cam.x * s * 0.03 - time * 6 * (1 + i * 0.2)) % cw; if (x < -400 * k) x += cw;
         g.globalAlpha = 0.9; g.drawImage(c, x, H * (0.06 + (i * 0.07) % 0.22) - cam.yRel * s * 0.02, c.width * k, c.height * k); g.globalAlpha = 1;
       }
@@ -80,6 +80,13 @@
         for (let x = x0; x < W; x += lw) g.drawImage(L.c, x, top, lw + 1, lh);
         if (top + lh < H) { g.fillStyle = L.base; g.fillRect(0, top + lh - 1, W, H - top - lh + 1); }
       }
+    }
+    draw(G, time) {
+      if (G.adv && G.adv.footActive) { HC.drawFoot(this, G, time); HC.drawIris(this, G); return; }
+      const g = this.g, W = this.W, H = this.H, m = G.map, A = this.mapAssets(m), cam = G.cam;
+      this.setCam(cam);
+      const s = this.s, dpr = this.dpr;
+      this.drawBack(G, A, time);
       // atmospheric haze at horizon
       const xl = cam.x - W / 2 / s - 2, xr = cam.x + W / 2 / s + 2;
       // decor behind the ground
@@ -103,12 +110,21 @@
         g.setTransform(dpr, 0, 0, dpr, 0, 0); const k = s / sp.px * (c.v === 100 ? 1.2 : 1);
         g.translate(this.sx(c.x), this.sy(c.y)); g.scale(k * Math.max(0.12, sc), k); g.drawImage(sp.c, -sp.ox * sp.px, -sp.oy * sp.px);
       }
+      if (G.adv) HC.advDriveBack(this, G, time);
       // ---- particles (smoke behind) ----
       this.drawParticles(G, 'smoke');
       // ---- vehicle ----
       if (G.car) this.drawCar(G);
+      if (G.adv) HC.advDriveFront(this, G, time);
       this.drawParticles(G, 'dirt');
       this.drawParticles(G, 'spark');
+      this.drawFloats(G);
+      if (m.snow) this.drawSnow(G, time);
+      if (G.state !== 'menu') this.drawHUD(G, time);
+      if (G.adv) HC.drawIris(this, G);
+    }
+    drawFloats(G) {
+      const g = this.g, W = this.W, H = this.H, dpr = this.dpr;
       // floating world texts
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const t of G.floats) {
@@ -118,8 +134,6 @@
         g.lineWidth = 5 * this.u; g.strokeStyle = 'rgba(30,15,5,0.9)'; g.strokeText(t.text, x, y); g.fillStyle = t.col || '#fff'; g.fillText(t.text, x, y);
       }
       g.globalAlpha = 1;
-      if (m.snow) this.drawSnow(G, time);
-      if (G.state !== 'menu') this.drawHUD(G, time);
     }
 
     drawTerrain(G, A, xl, xr) {
@@ -179,10 +193,11 @@
         g.lineWidth = 0.055 * s; g.strokeStyle = '#f2c230'; g.stroke();
       });
       // body
-      this.spr(VA.body, c.x, c.y, c.a);
+      if (c.empty && !VA.empty) VA.empty = HC.makeBody(c.id, true);
+      this.spr(c.empty ? VA.empty : VA.body, c.x, c.y, c.a);
       // head (spring-bobbing), origin = neck base
       const nb = toW(v.head.x + c.headOff[0], v.head.y - 0.3 + c.headOff[1]);
-      this.spr(this.head, nb[0], nb[1], c.a + c.headOff[0] * 1.4 + (G.dead ? 0.5 : 0), 1.12);
+      if (!c.empty) this.spr(this.head, nb[0], nb[1], c.a + c.headOff[0] * 1.4 + (G.dead ? 0.5 : 0), 1.12);
       // wheels
       c.wheels.forEach((w, i) => this.spr(VA.wheels[i], w.x, w.y, w.a));
     }
@@ -251,6 +266,7 @@
       // pedals
       this.pedal(G, 'brake'); this.pedal(G, 'gas');
       this.dials(G);
+      if (G.adv) HC.advDriveHUD(this, G, time);
     }
     pedalRect(which) {
       const u = this.u, W = this.W, H = this.H, w = 92 * u, h = 124 * u, m = 14 * u;

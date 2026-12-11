@@ -47,6 +47,7 @@
   // ---------------- driver ----------------
   // p: {hip:[x,y], sh:[x,y], hand:[x,y], knee, foot, legs:boolean}
   function driverTorso(g, p) {
+    if (HC._noDriver) return; // adventure: driver has stepped out
     const [hx, hy] = p.hip, [sx, sy] = p.sh;
     if (p.legs) {
       tube(g, [p.hip, p.knee, p.foot], 0.17, '#2c3442', 'rgba(255,255,255,0.12)');
@@ -312,7 +313,7 @@
   // exhaust outlets (canvas coords)
   HC.EXHAUST = { jeep: [-1.78, 0.27], viz: [1.25, -1.08], tractor: [0.98, -1.47], moto: [-1.17, 0.05] };
   HC.WHEELTYPE = { jeep: 'chrome', viz: 'wood', tractor: 'tractor', moto: 'moto' };
-  HC.makeBody = (id) => sprite(4.0, 2.8, 2.0, 2.0, PX, BODY[id]);
+  HC.makeBody = (id, empty) => { HC._noDriver = !!empty; try { return sprite(4.0, 2.8, 2.0, 2.0, PX, BODY[id]); } finally { HC._noDriver = false; } };
 
   // ---------------- pickups / props ----------------
   HC.makeCoin = (v) => sprite(1.0, 1.0, 0.5, 0.5, 128, (g) => {
@@ -437,7 +438,7 @@
       const hz2 = g.createLinearGradient(0, 200, 0, H); hz2.addColorStop(0, m.mount[0]); hz2.addColorStop(1, '#c8d9ea');
       fill(g, r2, H, hz2);
       if (m.snow) { g.save(); g.beginPath(); for (let x = 0; x <= TW; x += 8) g.lineTo(x, r2(x)); for (let x = TW; x >= 0; x -= 8) g.lineTo(x, r2(x) + 30 + 10 * Math.sin(x / 33)); g.closePath(); g.fillStyle = '#f7fbff'; g.fill(); g.restore(); }
-      layers.push({ c, par: 0.06, yFrac: 0.62, hFrac: 0.62, base: m.mount[0] });
+      layers.push({ c, par: 0.07, yFrac: 0.62, hFrac: 0.62, base: m.mount[0] });
     }
     // mid hills: forest, churches, huts
     { const H = 420, c = cv(TW, H), g = c.getContext('2d');
@@ -449,7 +450,7 @@
       const nCh = m.id === 'village' ? 3 : 1;
       for (let i = 0; i < nCh; i++) { const x = 300 + i * 650 + R() * 200; church(g, x, r(x) + 40, 46, m.snow ? '#5a4030' : '#6e4a2c', m.snow ? '#e8eef5' : '#3b2a1e'); }
       for (let i = 0; i < (m.id === 'village' ? 9 : 3); i++) { const x = R() * TW; hut(g, x, r(x) + 36 + R() * 20, 26, '#a5753f', m.snow ? '#f0f4f9' : '#5a3a24', '#ffe6a0'); }
-      layers.push({ c, par: 0.18, yFrac: 0.78, hFrac: 0.42, base: m.hill1 });
+      layers.push({ c, par: 0.25, yFrac: 0.78, hFrac: 0.42, base: m.hill1 });
     }
     // near hills
     { const H = 360, c = cv(TW, H), g = c.getContext('2d');
@@ -457,7 +458,7 @@
       fill(g, r, H, lg(g, 0, 80, 0, H, [m.hill1, m.hill2]));
       for (let x = 0; x < TW; x += 14 + R() * 40) { const y = r(x) + 8 + R() * 30; const s = 30 + R() * 22; if (m.quarry) { g.fillStyle = 'rgba(90,80,65,0.6)'; g.beginPath(); g.ellipse(x, y, s * 0.6, s * 0.3, 0, Math.PI, 0); g.fill(); } else silFir(g, x, y, s, m.snow ? '#2b4b38' : '#245a2c', m.snow); }
       if (m.id === 'village' || m.id === 'polonyna') for (let i = 0; i < 4; i++) { const x = R() * TW; hut(g, x, r(x) + 28, 40, '#b07a43', '#4d321f', '#ffe6a0'); }
-      layers.push({ c, par: 0.34, yFrac: 0.92, hFrac: 0.4, base: m.hill2 });
+      layers.push({ c, par: 0.45, yFrac: 0.92, hFrac: 0.4, base: m.hill2 });
     }
     return layers;
   };
