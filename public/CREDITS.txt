@@ -1,0 +1,70 @@
+НЕ ВСТИГ! — Закарпатський раннер · Credits / Ліцензії сторонніх ресурсів
+=========================================================================
+Усі сторонні ресурси нижче — CC0 1.0 (Public Domain, https://creativecommons.org/publicdomain/zero/1.0/),
+тобто вільні для будь-якого використання без обов'язкової атрибуції. Ми все одно вказуємо авторів.
+
+МУЗИКА
+- "Determination - Anime Style Music" — HydroGene
+  https://opengameart.org/content/determination-anime-style-music — CC0 (музика забігу)
+- "A sailor's chant" — Thimras
+  https://opengameart.org/content/a-sailors-chant — CC0 (музика в меню)
+
+3D-ПЕРСОНАЖІ (glTF, скелетна анімація) — v4
+- Тіла/голови: "Universal Base Characters [Standard]" — Quaternius
+  https://quaternius.itch.io/universal-base-characters · https://quaternius.com/packs/universalbasecharacters.html — CC0
+  (голови й шия з моделей Superhero Male/Female, зачіска Hair_SimpleParted; перев'язані на скелет одягу)
+- Одяг: "Modular Character Outfits – Fantasy [Standard]" — Quaternius
+  https://quaternius.itch.io/modular-character-outfits-fantasy — CC0
+  Герой — Male_Peasant (перефарбовано: бірюзова кофта, джинси, черевики, + рюкзак),
+  офіцер ТЦК — Male_Ranger без наплічників/каптура (олива, + кашкет і жезл),
+  бабця — Female_Peasant (+ хустка, спідниця, фартух, відро — процедурно).
+- Анімації: "Universal Animation Library [Standard]" — Quaternius
+  https://quaternius.itch.io/universal-animation-library — CC0
+  Кліпи: Sprint_Loop, Jog_Fwd_Loop, Jump_Start/Loop/Land, Roll, Idle_Loop, Walk_Loop, Punch_Cross/Jab, Hit_Chest,
+  Push_Loop, Driving_Loop, Death01, Crouch_Fwd_Loop, Idle_Talking_Loop, Interact, Sitting_Idle_Loop.
+  Зміни: прибрані треки масштабу, трансляція лише для таза/кореня; тулуб процедурно «випрямлено» (без бічного крутіння).
+- Пес: "German Shepherd" (Zombie Apocalypse Kit) — Quaternius
+  https://quaternius.com/packs/zombieapocalypsekit.html
+  файл: https://cdn.cinevva.com/assets/packs/quaternius/zombie-apocalypse-kit/Characters_GermanShepherd.glb — CC0
+- Свиня: "Pig" (LowPoly Animated Farm Animal Pack) — Quaternius
+  https://quaternius.com/packs/farmanimal.html · https://opengameart.org/content/lowpoly-animated-farm-animal-pack
+  glTF-конверсія: https://threejs.org/manual/examples/resources/models/animals/Pig.gltf — CC0
+- Орел: "Eagle" (Animal Pack Vol.2 / "Animated Animales Low Poly") — Quaternius
+  https://opengameart.org/content/animated-animales-low-poly — CC0
+  Зміни: FBX → GLB, кольори вершин, спрощення сітки.
+Свині й орлу згладжено нормалі. Усі моделі оптимізовано (обрізані непотрібні анімації, квантування, meshopt-стиснення) інструментом glTF-Transform.
+
+НЕБО / HDRI (Poly Haven, CC0)
+- "Kloofendal 48d Partly Cloudy (Pure Sky)" — Greg Zaal (оригінал), Jarod Guest (обробка неба)
+  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky — CC0  (денне небо + IBL-освітлення)
+- "Evening Road 01 (Pure Sky)" — Sergej Majboroda (оригінал), Jarod Guest (обробка неба)
+  https://polyhaven.com/a/evening_road_01_puresky — CC0  (вечірнє небо на Полонині + IBL)
+Небо — зменшені tonemapped-JPG; освітлення — 256×128 HDR (RGBE) через PMREM.
+
+PBR-ТЕКСТУРИ (Poly Haven, CC0; зменшено до 256–1024 px, JPG)
+- Щебінь колії — "Gray Rocks" — Dimitrios Savva — https://polyhaven.com/a/gray_rocks
+- Шпали, дерево церкви/колиби — "Rough Wood" — Rob Tuytel — https://polyhaven.com/a/rough_wood
+- Рейки — "Rusty Metal 02" — Rob Tuytel — https://polyhaven.com/a/rusty_metal_02
+- Трава — "Leafy Grass" — Charlotte Baglioni — https://polyhaven.com/a/leafy_grass
+- Перон — "Concrete Floor Worn 001" — Dimitrios Savva, Rico Cilliers — https://polyhaven.com/a/concrete_floor_worn_001
+- Тиньк хат/вокзалу — "Painted Plaster Wall" — Amal Kumar — https://polyhaven.com/a/painted_plaster_wall
+- Черепиця — "Clay Roof Tiles 02" — Amal Kumar — https://polyhaven.com/a/clay_roof_tiles_02
+- Камінь тунелю, цоколі — "Rustic Stone Wall 02" — Amal Kumar — https://polyhaven.com/a/rustic_stone_wall_02
+- Кора дерев — "Bark Brown 02" — Rob Tuytel — https://polyhaven.com/a/bark_brown_02
+
+ВЛАСНЕ / ПРОЦЕДУРНЕ
+Геометрія колії (профіль рейок, скріплення), електрички, бусик, перешкоди, хати, церкви, ялиці й листяні дерева (alpha-картки),
+кущі трави, тунель, карпатські хребти (процедурні карти висот
+з повітряною перспективою), далекі села, туман, текстури (хвоя, листя, трава, полотно, хустка), пост-обробка (колірний грейд, віньєтка, зерно, розмиття швидкості), звукові ефекти та гудок «ту-ту» —
+оригінальні, створені кодом гри.
+
+БІБЛІОТЕКИ
+- three.js r169 (MIT) — https://threejs.org — включно з GLTFLoader, SkeletonUtils, RGBELoader,
+  EffectComposer/RenderPass/ShaderPass/UnrealBloomPass/OutputPass (examples/jsm, MIT)
+- meshoptimizer decoder (MIT, Arseny Kapoulkine) — https://github.com/zeux/meshoptimizer
+
+Закарпатський Hill Climb (/hillclimb/)
+----------------
+Physics: planck.js 1.5.1 (https://github.com/piqnt/planck.js) — MIT License, (c) Erin Catto, Ali Shakiba. File: public/hillclimb/vendor/planck.min.js (+ planck-LICENSE.txt)
+Music: reuses ../audio/determination.mp3 (HydroGene, CC0) and ../audio/sailors_chant.mp3 (Thimras, CC0) — see audio/CREDITS.txt
+All graphics (vehicles, driver, terrain, backgrounds, pickups, HUD) are original, drawn procedurally in code; all SFX (engine, coins, fuel, crash) synthesized with WebAudio.

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#20283a">
+<title>Не встиг! — Закарпатський раннер</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div id="grade" aria-hidden="true"></div>
+  <canvas id="speedlines" aria-hidden="true"></canvas>
+  <div id="watermark" aria-hidden="true"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="ticket" id="hud-dist"><span class="t-lbl">ПРОБІГ</span><span class="t-num"><b id="dist">0</b><small>м</small></span></div>
+      <div class="token"><i class="coin-ico"></i><span id="hud-coins">0</span></div>
+    </div>
+    <div class="station-sign"><span id="hud-loc">Вокзал</span></div>
+    <div id="powerups"></div>
+    <button id="btn-pause" class="icon-btn" aria-label="Пауза">❚❚</button>
+    <button id="btn-pig" class="pig-btn hidden" aria-label="Свиня">🐖<b id="pig-count">0</b></button>
+  </div>
+
+  <div id="banner" class="banner hidden"></div>
+  <div id="bubble" class="bubble hidden">Куди поспішаєш?</div>
+  <div id="fade"></div>
+  <div id="caught-text" class="hidden">їдь, їдь…</div>
+
+  <!-- MENU -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <div class="ticket-head"><span>Мукачево → Ужгород · поїзд ЕР9-777</span></div>
+      <h1>Не встиг!<span>закарпатський раннер</span></h1>
+      <p class="lead">Електричка вже рушила. ТЦК — за спиною. Біжи!</p>
+      <label class="field">Нікнейм
+        <input id="nick" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="напр. Ярко з Мукачева">
+      </label>
+      <div class="row stats">
+        <div><i class="coin-ico"></i> <b id="menu-coins">0</b> монет</div>
+        <div>🐖 <b id="menu-pigs">0</b> свиней</div>
+        <div>🏆 <b id="menu-best">0</b> м</div>
+      </div>
+      <button id="btn-buy" class="btn secondary">Купити свиню — <i class="coin-ico"></i> <span id="pig-price">25</span></button>
+      <button id="btn-play" class="btn primary">Бігти! ▶</button>
+      <div class="row">
+        <button id="btn-board" class="btn ghost">🏆 Рекорди</button>
+        <button id="btn-help" class="btn ghost">❔ Як грати</button>
+        <button id="btn-mute" class="btn ghost small" aria-label="Звук">🔊</button>
+      </div>
+      <p id="menu-msg" class="msg"></p>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="over" class="screen hidden">
+    <div class="card">
+      <h2>Спіймали…</h2>
+      <div class="big"><span id="over-dist">0</span> м</div>
+      <div class="row stats"><div><i class="coin-ico"></i> +<b id="over-coins">0</b></div><div>🏆 рекорд: <b id="over-best">0</b> м</div></div>
+      <p id="over-msg" class="msg"></p>
+      <button id="btn-again" class="btn primary">Ще раз ▶</button>
+      <div class="row"><button id="btn-over-menu" class="btn ghost">Меню</button><button id="btn-over-board" class="btn ghost">🏆 Рекорди</button></div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div id="board" class="screen hidden">
+    <div class="card tall">
+      <h2>🏆 Рекорди</h2>
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>Нікнейм</th><th>Метри</th></tr></thead><tbody id="board-rows"></tbody></table></div>
+      <button id="btn-board-close" class="btn primary">Назад</button>
+    </div>
+  </div>
+
+  <!-- HELP -->
+  <div id="help" class="screen hidden">
+    <div class="card">
+      <h2>Як грати</h2>
+      <ul class="help">
+        <li>⬆️ свайп угору — стрибок</li>
+        <li>⬇️ свайп униз — перекат (у повітрі — різко вниз)</li>
+        <li>⬅️ ➡️ свайп — змінити колію</li>
+        <li>⚠️ зустрічні потяги й вози, провали колії — дивись уперед!</li>
+        <li>👆👆 подвійний тап — осідлати свиню (30 с)</li>
+        <li>🦅 орел — піднімає в повітря</li>
+        <li>🌫️ туман — перешкоди не страшні</li>
+        <li>👵 бабця з відром на правій колії — тікай вліво!</li>
+        <li>🚇 кожні 5 км — гудок і тунель крізь гору</li>
+        <li>Спіткнувся двічі — ТЦК наздожене.</li>
+      </ul>
+      <details class="credits"><summary>Автори та ліцензії (усе CC0)</summary>
+        <p><b>Музика:</b> забіг — «Determination — Anime Style Music», HydroGene, opengameart.org/content/determination-anime-style-music (CC0); меню — «A sailor's chant», Thimras, opengameart.org/content/a-sailors-chant (CC0). Тиха, під звуками гри; кнопка 🔇 вимикає.</p>
+        <p><b>Персонажі (glTF, Quaternius, CC0):</b> тіла й голови — Universal Base Characters (quaternius.itch.io/universal-base-characters), одяг — Modular Character Outfits – Fantasy (quaternius.itch.io/modular-character-outfits-fantasy), анімації — Universal Animation Library (quaternius.itch.io/universal-animation-library); пес — «German Shepherd», Zombie Apocalypse Kit (quaternius.com), свиня — Farm Animal Pack (quaternius.com/packs/farmanimal.html), орел — Animal Pack Vol.2 (opengameart.org/content/animated-animales-low-poly). Перефарбовано й доповнено.</p>
+        <p><b>Небо й освітлення (Poly Haven, CC0):</b> «Kloofendal 48d Partly Cloudy Pure Sky» — Greg Zaal, Jarod Guest; «Evening Road 01 Pure Sky» — Sergej Majboroda, Jarod Guest.</p>
+        <p><b>PBR-текстури (Poly Haven, CC0):</b> Gray Rocks — Dimitrios Savva; Rough Wood, Rusty Metal 02, Bark Brown 02 — Rob Tuytel; Leafy Grass — Charlotte Baglioni; Concrete Floor Worn 001 — Dimitrios Savva, Rico Cilliers; Painted Plaster Wall, Clay Roof Tiles 02, Rustic Stone Wall 02 — Amal Kumar (polyhaven.com).</p>
+        <p>Колія, поїзди, дерева, гори, тунель, села, звуки, пост-обробка — власні/процедурні. Код: three.js (з пост-обробкою), meshoptimizer (MIT). Повний список: <a href="CREDITS.txt" target="_blank">CREDITS.txt</a></p>
+      </details>
+      <button id="btn-help-close" class="btn primary">Зрозуміло</button>
+    </div>
+  </div>
+
+  <!-- PAUSE / PRIVACY SHIELD -->
+  <div id="shield" class="screen hidden"><div class="card"><h2>Пауза</h2><p class="lead">Торкнись, щоб продовжити</p></div></div>
+  <div id="loading" class="screen"><div class="card"><h2>Завантаження…</h2><div class="load-track"><i id="load-bar"></i></div><p class="load-meta"><span id="load-stage">Персонажі, небо й гори — ~5 МБ</span><b id="load-pct">0%</b></p></div></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

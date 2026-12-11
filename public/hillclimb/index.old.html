@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Закарпатський Hill Climb</title>
+<style>
+body { margin:0; background:#1a3a2a; font-family: Arial, sans-serif; color:#fff; overflow:hidden; }
+canvas { display:block; background:#87CEEB; }
+#ui { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+#menu, #garage, #result { pointer-events:auto; background:rgba(0,0,0,0.75); padding:20px; border-radius:15px; max-width:600px; margin:40px auto; text-align:center; border:4px solid #8B4513; }
+button { background:#228B22; color:white; border:none; padding:12px 24px; margin:8px; border-radius:8px; font-size:16px; cursor:pointer; font-weight:bold; }
+button:hover { background:#32CD32; }
+button:disabled { background:#555; }
+.vehicle, .map { display:inline-block; margin:10px; padding:10px; background:#3a5a3a; border-radius:10px; cursor:pointer; border:3px solid transparent; }
+.vehicle.selected, .map.selected { border-color:#FFD700; background:#4a6a4a; }
+#hud { position:absolute; top:10px; left:10px; background:rgba(0,0,0,0.6); padding:10px; border-radius:8px; }
+#controls { position:absolute; bottom:20px; width:100%; text-align:center; pointer-events:none; }
+#controls button { pointer-events:auto; font-size:20px; padding:20px 40px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="ui">
+  <div id="menu">
+    <h1>🏔️ Закарпатський Hill Climb 🏔️</h1>
+    <p>Монети: <span id="coinsDisplay">0</span></p>
+    <h3>Обери транспорт</h3>
+    <div id="vehicles"></div>
+    <h3>Обери карту</h3>
+    <div id="maps"></div>
+    <br>
+    <button onclick="startGame()">Старт!</button>
+    <button onclick="openGarage()">Гараж / Апгрейди</button>
+  </div>
+  <div id="garage" style="display:none;">
+    <h2>Гараж</h2>
+    <p>Монети: <span id="garageCoins">0</span></p>
+    <div id="upgrades"></div>
+    <button onclick="closeGarage()">Назад</button>
+  </div>
+  <div id="result" style="display:none;">
+    <h2>Кінець заїзду!</h2>
+    <p id="resultText"></p>
+    <button onclick="backToMenu()">Меню</button>
+  </div>
+  <div id="hud" style="display:none;">
+    Дистанція: <span id="dist">0</span>м | Паливо: <span id="fuel">100</span>% | Монети: <span id="runCoins">0</span>
+  </div>
+  <div id="controls" style="display:none;">
+    <button id="brakeBtn" onmousedown="brake=true" onmouseup="brake=false" ontouchstart="brake=true" ontouchend="brake=false">◄ Гальмо</button>
+    <button id="gasBtn" onmousedown="gas=true" onmouseup="gas=false" ontouchstart="gas=true" ontouchend="gas=false">Газ ►</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.onresize = resize; resize();
+
+let coins = parseInt(localStorage.getItem('zakCoins') || '100');
+let upgrades = JSON.parse(localStorage.getItem('zakUpgrades') || '{"engine":1,"tires":1,"fuel":1,"suspension":1}');
+
+const vehicles = [
+  {id:0, name:"Полонинський джип", power:1.0, stability:1.0, speed:1.0, color:"#C45C26", unlocked:true},
+  {id:1, name:"Гуцульський віз", power:0.7, stability:1.4, speed:0.6, color:"#8B4513", unlocked:true},
+  {id:2, name:"Карпатський трактор", power:1.5, stability:1.2, speed:0.5, color:"#228B22", unlocked:true},
+  {id:3, name:"Мотоцикл Гуцул", power:1.2, stability:0.6, speed:1.4, color:"#DC143C", unlocked:true}
+];
+const maps = [
+  {id:0, name:"Полонина", roughness:0.6, color:"#2E8B57", sky:"#87CEEB"},
+  {id:1, name:"Гуцульське село", roughness:0.9, color:"#3CB371", sky:"#87CEEB"},
+  {id:2, name:"Лісові схили", roughness:1.3, color:"#006400", sky:"#4682B4"},
+  {id:3, name:"Річкова долина", roughness:1.0, color:"#228B22", sky:"#87CEFA"}
+];
+let selectedVehicle = 0, selectedMap = 0;
+
+function updateCoinsUI() {
+  document.getElementById('coinsDisplay').textContent = coins;
+  document.getElementById('garageCoins').textContent = coins;
+}
+updateCoinsUI();
+
+function renderMenu() {
+  const vDiv = document.getElementById('vehicles');
+  vDiv.innerHTML = '';
+  vehicles.forEach(v => {
+    const el = document.createElement('div');
+    el.className = 'vehicle' + (selectedVehicle===v.id?' selected':'');
+    el.innerHTML = `<b>${v.name}</b><br>Потужність: ${v.power} Стабільність: ${v.stability}`;
+    el.onclick = () => { selectedVehicle = v.id; renderMenu(); };
+    vDiv.appendChild(el);
+  });
+  const mDiv = document.getElementById('maps');
+  mDiv.innerHTML = '';
+  maps.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'map' + (selectedMap===m.id?' selected':'');
+    el.innerHTML = `<b>${m.name}</b>`;
+    el.onclick = () => { selectedMap = m.id; renderMenu(); };
+    mDiv.appendChild(el);
+  });
+}
+renderMenu();
+
+function openGarage() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('garage').style.display = 'block';
+  const u = document.getElementById('upgrades');
+  u.innerHTML = '';
+  ['engine','tires','fuel','suspension'].forEach(up => {
+    const cost = upgrades[up] * 50;
+    u.innerHTML += `<div>${up.toUpperCase()} Рівень ${upgrades[up]} <button onclick="buyUpgrade('${up}')">Купити за ${cost}</button></div>`;
+  });
+}
+function closeGarage() {
+  document.getElementById('garage').style.display = 'none';
+  document.getElementById('menu').style.display = 'block';
+  updateCoinsUI();
+}
+function buyUpgrade(type) {
+  const cost = upgrades[type] * 50;
+  if (coins >= cost) {
+    coins -= cost;
+    upgrades[type]++;
+    localStorage.setItem('zakCoins', coins);
+    localStorage.setItem('zakUpgrades', JSON.stringify(upgrades));
+    openGarage();
+  }
+}
+
+let playing = false, gas = false, brake = false;
+let camX = 0, dist = 0, fuel = 100, runCoins = 0;
+let vehicle, terrain = [], coinsList = [], fuelList = [];
+
+function getHeight(x) {
+  const map = maps[selectedMap];
+  const base = H * 0.65;
+  return base - Math.sin(x * 0.005 * map.roughness) * 80 * map.roughness
+             - Math.sin(x * 0.012) * 40
+             - Math.sin(x * 0.003) * 60;
+}
+
+function startGame() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('controls').style.display = 'block';
+  playing = true;
+  camX = 0; dist = 0; fuel = 100 * (1 + upgrades.fuel * 0.15); runCoins = 0;
+  const v = vehicles[selectedVehicle];
+  vehicle = {
+    x: 200, y: getHeight(200) - 30,
+    vx: 0, vy: 0, angle: 0, angVel: 0,
+    power: v.power * (1 + upgrades.engine * 0.2),
+    stability: v.stability * (1 + upgrades.suspension * 0.1),
+    grip: 1 + upgrades.tires * 0.15,
+    color: v.color,
+    width: 60, height: 25, grounded: true
+  };
+  coinsList = []; fuelList = [];
+  for (let i = 500; i < 20000; i += 200 + Math.random()*300) {
+    coinsList.push({x:i, y:getHeight(i)-40, collected:false});
+    if (Math.random() > 0.6) fuelList.push({x:i+100, y:getHeight(i)-35, collected:false});
+  }
+  requestAnimationFrame(loop);
+}
+
+function loop() {
+  if (!playing) return;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update() {
+  const v = vehicle;
+  const groundY = getHeight(v.x);
+  const slope = Math.atan2(getHeight(v.x+10)-getHeight(v.x-10), 20);
+  v.grounded = v.y > groundY - 40;
+
+  if (v.grounded) {
+    v.y = groundY - 28;
+    v.vy = 0;
+    v.angle = slope * 0.8;
+    if (gas && fuel > 0) {
+      v.vx += v.power * 0.35 * Math.cos(slope);
+      fuel -= 0.08;
+    }
+    if (brake) v.vx *= 0.92;
+    v.vx *= 0.985; // friction
+    v.vx = Math.max(-5, Math.min(v.vx, 12 * v.power));
+  } else {
+    v.vy += 0.4; // gravity
+    v.angle += v.angVel;
+    v.angVel *= 0.98;
+    if (gas) v.angVel -= 0.01;
+    if (brake) v.angVel += 0.01;
+  }
+  v.x += v.vx;
+  v.y += v.vy;
+  if (v.y > groundY - 20 && v.vy > 0) {
+    v.y = groundY - 28;
+    v.vy = 0;
+    v.grounded = true;
+    v.angVel = 0;
+  }
+  camX = v.x - W*0.3;
+  dist = Math.floor(v.x / 10);
+
+  // collect
+  coinsList.forEach(c => {
+    if (!c.collected && Math.abs(c.x - v.x) < 40 && Math.abs(c.y - v.y) < 50) {
+      c.collected = true; runCoins += 10;
+    }
+  });
+  fuelList.forEach(f => {
+    if (!f.collected && Math.abs(f.x - v.x) < 40 && Math.abs(f.y - v.y) < 50) {
+      f.collected = true; fuel = Math.min(fuel + 30, 100 + upgrades.fuel*15);
+    }
+  });
+
+  document.getElementById('dist').textContent = dist;
+  document.getElementById('fuel').textContent = Math.max(0, Math.floor(fuel));
+  document.getElementById('runCoins').textContent = runCoins;
+
+  if (fuel <= 0 || v.y > H + 100 || Math.abs(v.angle) > 2.5) {
+    endGame();
+  }
+}
+
+function endGame() {
+  playing = false;
+  const earned = Math.floor(dist / 5) + runCoins;
+  coins += earned;
+  localStorage.setItem('zakCoins', coins);
+  document.getElementById('resultText').textContent = `Дистанція: ${dist}м\nЗібрано монет: ${runCoins}\nЗароблено: ${earned}`;
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+  document.getElementById('result').style.display = 'block';
+  updateCoinsUI();
+}
+
+function backToMenu() {
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('menu').style.display = 'block';
+  renderMenu();
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  const map = maps[selectedMap];
+  // sky
+  ctx.fillStyle = map.sky;
+  ctx.fillRect(0,0,W,H);
+  // mountains bg
+  ctx.fillStyle = '#4a6a4a';
+  for (let i=0; i<5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-100 + i*300 - camX*0.2, H);
+    ctx.lineTo(100 + i*300 - camX*0.2, H*0.4);
+    ctx.lineTo(300 + i*300 - camX*0.2, H);
+    ctx.fill();
+  }
+  // terrain
+  ctx.fillStyle = map.color;
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let x=0; x<=W; x+=10) {
+    const worldX = camX + x;
+    ctx.lineTo(x, getHeight(worldX));
+  }
+  ctx.lineTo(W, H);
+  ctx.fill();
+  // grass line
+  ctx.strokeStyle = '#90EE90';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x=0; x<=W; x+=10) {
+    const worldX = camX + x;
+    if (x===0) ctx.moveTo(x, getHeight(worldX));
+    else ctx.lineTo(x, getHeight(worldX));
+  }
+  ctx.stroke();
+
+  // houses
+  for (let hx = 300; hx < 15000; hx += 400) {
+    const hy = getHeight(hx);
+    const sx = hx - camX;
+    if (sx > -100 && sx < W+100) {
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(sx-30, hy-50, 60, 50);
+      ctx.fillStyle = '#A0522D';
+      ctx.beginPath();
+      ctx.moveTo(sx-40, hy-50);
+      ctx.lineTo(sx, hy-80);
+      ctx.lineTo(sx+40, hy-50);
+      ctx.fill();
+    }
+  }
+
+  // collectibles
+  ctx.fillStyle = '#FFD700';
+  coinsList.forEach(c => {
+    if (!c.collected) {
+      const sx = c.x - camX;
+      if (sx > -20 && sx < W+20) {
+        ctx.beginPath();
+        ctx.arc(sx, c.y, 12, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#8B4513';
+        ctx.font = '10px Arial';
+        ctx.fillText('₴', sx-4, c.y+4);
+        ctx.fillStyle = '#FFD700';
+      }
+    }
+  });
+  ctx.fillStyle = '#FF4500';
+  fuelList.forEach(f => {
+    if (!f.collected) {
+      const sx = f.x - camX;
+      if (sx > -20 && sx < W+20) {
+        ctx.fillRect(sx-8, f.y-10, 16, 20);
+      }
+    }
+  });
+
+  // vehicle
+  const v = vehicle;
+  const sx = v.x - camX;
+  ctx.save();
+  ctx.translate(sx, v.y);
+  ctx.rotate(v.angle);
+  // body
+  ctx.fillStyle = v.color;
+  ctx.fillRect(-v.width/2, -v.height/2, v.width, v.height);
+  // embroidery pattern simple
+  ctx.strokeStyle = '#FF0000';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-v.width/2+5, -v.height/2+5, v.width-10, v.height-10);
+  // wheels
+  ctx.fillStyle = '#333';
+  ctx.beginPath();
+  ctx.arc(-v.width/2+10, v.height/2, 10, 0, Math.PI*2);
+  ctx.arc(v.width/2-10, v.height/2, 10, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// keyboard
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'd') gas = true;
+  if (e.key === 'ArrowLeft' || e.key === 'a') brake = true;
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowRight' || e.key === 'd') gas = false;
+  if (e.key === 'ArrowLeft' || e.key === 'a') brake = false;
+});
+</script>
+</body>
+</html>

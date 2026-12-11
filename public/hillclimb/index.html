@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#5fb4f0">
+<title>Закарпатський Hill Climb</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#5fb4f0;overscroll-behavior:none;touch-action:none;position:fixed;inset:0;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#fff}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+#safe{position:fixed;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.hidden{display:none!important}
+.out{text-shadow:0 2px 0 #1d1410,2px 0 0 #1d1410,-2px 0 0 #1d1410,0 -2px 0 #1d1410,2px 2px 0 #1d1410,-2px 2px 0 #1d1410,2px -2px 0 #1d1410,-2px -2px 0 #1d1410}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+.ci{display:inline-block;width:1.05em;height:1.05em;border-radius:50%;vertical-align:-0.16em;margin-right:.25em;
+  background:radial-gradient(circle at 35% 35%,#fff4c4,#f6c33b 55%,#b8860b);border:2px solid #7a5200;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
+/* ---- menu ---- */
+#menu{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#menu>*{pointer-events:auto}
+.logo{position:absolute;left:max(16px,env(safe-area-inset-left));top:10px;line-height:.95;transform:rotate(-3deg);transform-origin:left top}
+.logo small{display:block;font-size:clamp(14px,3.6vh,22px);font-weight:900;color:#ffe27a;letter-spacing:.5px}
+.logo b{display:block;font-size:clamp(30px,10vh,56px);font-weight:900;letter-spacing:1px;color:#ffd23a;
+  text-shadow:0 3px 0 #1d1410,3px 0 0 #1d1410,-3px 0 0 #1d1410,0 -3px 0 #1d1410,3px 3px 0 #1d1410,-3px 3px 0 #1d1410,3px -3px 0 #1d1410,-3px -3px 0 #1d1410,0 7px 0 #1d1410,4px 6px 0 #1d1410,-4px 6px 0 #1d1410}
+.logo b span{color:#ff6a3c}
+.logo .orn{display:block;height:8px;margin-top:6px;width:100%;background:repeating-linear-gradient(90deg,#c4161c 0 8px,#1d1410 8px 12px,#f6ecd6 12px 16px,#1d1410 16px 20px);border:2px solid #1d1410;border-radius:3px}
+.topr{position:absolute;right:max(14px,env(safe-area-inset-right));top:10px;display:flex;gap:8px;align-items:center}
+.pill{background:linear-gradient(#3b2a20,#1f150f);border:3px solid #1d1410;border-radius:30px;padding:6px 14px;font-weight:900;font-size:clamp(16px,4.6vh,22px);color:#ffe27a;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.rbtn{width:clamp(38px,11vh,48px);height:clamp(38px,11vh,48px);border-radius:50%;background:linear-gradient(#fff,#b9c4cc);border:3px solid #1d1410;font-size:clamp(17px,5vh,22px);box-shadow:0 3px 0 rgba(0,0,0,.35);color:#1d1410;font-weight:900}
+.bottombar{position:absolute;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:stretch}
+.tile{flex:1;min-width:0;text-align:left;padding:8px 12px;border-radius:14px;border:3px solid #1d1410;background:linear-gradient(#d9a466,#a8703a);box-shadow:0 4px 0 #5a3518,inset 0 2px 0 rgba(255,255,255,.35);position:relative;overflow:hidden}
+.tile:before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:repeating-linear-gradient(90deg,#c4161c 0 6px,#1d1410 6px 9px,#f6ecd6 9px 12px,#1d1410 12px 15px)}
+.tile small{display:block;font-size:clamp(10px,2.8vh,13px);font-weight:900;color:#4a2a10;margin-top:4px;letter-spacing:.8px;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.tile span{display:block;font-weight:900;font-size:clamp(14px,4.2vh,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile em{display:block;font-style:normal;font-size:clamp(10px,2.8vh,13px);font-weight:700;color:#fff6df;opacity:.9;white-space:nowrap}
+.tile:active,.start:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1d1410}
+.start{flex:1.1;border-radius:16px;border:3px solid #1d1410;background:linear-gradient(#a8ff5a,#3aa01e 60%,#2a7a12);box-shadow:0 5px 0 #1c4d0c,inset 0 3px 0 rgba(255,255,255,.5);
+  font-size:clamp(24px,8vh,38px);font-weight:900;letter-spacing:1px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.12)}}
+/* ---- sheet ---- */
+.sheet{position:fixed;inset:0;background:rgba(10,20,30,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));z-index:5}
+.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sheet-head h2{margin:0;flex:1;font-size:clamp(18px,6vh,28px);font-weight:900}
+.cards{flex:1;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 10px;touch-action:pan-x;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;align-items:stretch}
+.card{flex:0 0 clamp(190px,30vw,250px);scroll-snap-align:start;border-radius:16px;border:3px solid #1d1410;background:linear-gradient(#fff8ea,#e8d6b4);color:#2a1a0e;padding:8px 10px 10px;position:relative;display:flex;flex-direction:column;box-shadow:0 4px 0 rgba(0,0,0,.35);cursor:pointer}
+.card.sel{background:linear-gradient(#fff7c2,#f6d65e);box-shadow:0 0 0 3px #ffe27a,0 4px 0 rgba(0,0,0,.35)}
+.card img{width:100%;height:clamp(62px,26vh,120px);object-fit:contain;border-radius:10px;background:rgba(255,255,255,.4)}
+.card h3{margin:4px 0 2px;font-size:clamp(14px,4.2vh,18px);font-weight:900}
+.card p{margin:0;font-size:clamp(11px,3.2vh,13px);font-weight:600;opacity:.85}
+.card .best{margin-top:2px;font-weight:900;color:#2b6bd6}
+.card.locked img{filter:grayscale(.6) brightness(.8)}
+.card .tag{margin-top:auto;align-self:stretch;text-align:center;padding:6px;border-radius:10px;border:3px solid #1d1410;background:#cdbb98;font-weight:900;font-size:clamp(13px,4vh,17px);color:#2a1a0e}
+.card .tag.go,.card .tag.buy{background:linear-gradient(#a8ff5a,#3aa01e);color:#fff;text-shadow:0 2px 0 #1c4d0c}
+.card .tag.buy.no{background:linear-gradient(#d0c6b6,#9a8f80);text-shadow:none;color:#5a4d40}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;font-size:clamp(10px,3vh,12px);font-weight:800;margin:2px 0 6px;align-items:center}
+.pips{display:flex;gap:3px}.pips i{flex:1;height:9px;border-radius:3px;background:rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.35)}.pips i.on{background:linear-gradient(#ffe27a,#e09a10)}
+.card.up{flex-basis:clamp(170px,22vw,210px)}
+.card.up .ico{font-size:clamp(30px,11vh,52px);text-align:center;line-height:1.2}
+.card.up .pips{margin:4px 0 6px}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* ---- modals ---- */
+.modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,20,30,.5);z-index:6}
+.panel{width:min(560px,92vw);max-height:94vh;overflow:auto;border-radius:20px;border:4px solid #1d1410;background:linear-gradient(#fff8ea,#e8d6b4);color:#2a1a0e;padding:12px 18px 14px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.35);position:relative}
+.panel:before{content:"";position:absolute;left:14px;right:14px;top:6px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#c4161c 0 8px,#1d1410 8px 12px,#f6ecd6 12px 16px,#1d1410 16px 20px)}
+.panel h2{margin:10px 0 4px;font-size:clamp(17px,5.6vh,26px);font-weight:900}
+.panel h2.crash{color:#c4161c}
+.big{font-size:clamp(34px,13vh,64px);font-weight:900;color:#fff;line-height:1}
+.rec{display:inline-block;margin:2px 0;padding:3px 12px;border-radius:20px;background:linear-gradient(#ffe27a,#e09a10);border:3px solid #1d1410;font-weight:900;color:#1d1410;animation:pulse 1s infinite}
+.rows{display:grid;grid-template-columns:1fr auto;gap:2px 16px;max-width:360px;margin:6px auto;font-weight:800;font-size:clamp(13px,4vh,17px);text-align:left}
+.rows b{text-align:right}
+.btns{display:flex;gap:10px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.btn{min-width:120px;padding:10px 16px;border-radius:14px;border:3px solid #1d1410;font-weight:900;font-size:clamp(15px,4.6vh,20px);background:linear-gradient(#fff,#b9c4cc);color:#1d1410;box-shadow:0 4px 0 #1d1410}
+.btn.green{background:linear-gradient(#a8ff5a,#3aa01e);color:#fff;text-shadow:0 2px 0 #1c4d0c}
+.credits{font-size:clamp(10px,3vh,13px);font-weight:600;text-align:left;line-height:1.3}.credits p{margin:.45em 0}
+.panel{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.credits a{color:#2b6bd6}
+.rotate{position:fixed;inset:0;z-index:10;background:linear-gradient(#5fb4f0,#2b6bd6);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;font-weight:900;font-size:22px}
+.rotate .ph{width:70px;height:110px;border:6px solid #fff;border-radius:14px;margin-bottom:24px;animation:rot 2s ease-in-out infinite}
+@keyframes rot{40%,60%{transform:rotate(-90deg)}}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#5fb4f0;z-index:20;font-weight:900;font-size:24px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="safe"></div>
+<div id="hud-layer" class="hidden"></div>
+<div id="loading" class="out">Завантаження…</div>
+
+<div id="menu" class="hidden">
+  <div class="logo out"><small>Закарпатський</small><b>HILL <span>CLIMB</span></b><span class="orn"></span></div>
+  <div class="topr"><div class="pill"><i class="ci"></i><span id="m-coins">0</span></div><button class="rbtn" id="btn-sound">🔊</button><button class="rbtn" id="btn-credits">i</button></div>
+  <div class="bottombar">
+    <button class="tile out" id="tile-map"><small>КАРТА</small><span id="m-map"></span><em id="m-best"></em></button>
+    <button class="tile out" id="tile-veh"><small>ТРАНСПОРТ</small><span id="m-veh"></span><em>змінити ›</em></button>
+    <button class="tile out" id="tile-tune"><small>ТЮНІНГ</small><span>Гараж</span><em id="m-tune"></em></button>
+    <button class="start out" id="btn-start">СТАРТ ▶</button>
+  </div>
+</div>
+
+<div id="sheet" class="sheet hidden">
+  <div class="sheet-head"><h2 id="sheet-title" class="out"></h2><div class="pill"><i class="ci"></i><span id="s-coins">0</span></div><button class="rbtn" id="sheet-close">✕</button></div>
+  <div id="sheet-body" class="cards"></div>
+</div>
+
+<div id="pause" class="modal hidden"><div class="panel"><h2>Пауза</h2>
+  <div class="btns"><button class="btn green" id="p-resume">▶ Далі</button><button class="btn" id="p-restart">↻ Заново</button><button class="btn" id="p-menu">Меню</button></div></div></div>
+
+<div id="result" class="modal hidden"><div class="panel">
+  <h2 id="r-title"></h2>
+  <div class="big out" id="r-dist">0 м</div>
+  <div id="r-rec" class="rec hidden">НОВИЙ РЕКОРД!</div>
+  <div class="rows"><span>Рекорд</span><b id="r-best"></b><span>Монети за заїзд</span><b id="r-coins"></b><span>Бонуси (сальто, політ)</span><b id="r-bonus"></b><span>Усього монет</span><b><i class="ci"></i><span id="r-total"></span></b></div>
+  <div id="r-extra" style="font-weight:800;font-size:13px;opacity:.8"></div>
+  <div class="btns"><button class="btn green" id="r-again">↻ Ще раз</button><button class="btn" id="r-garage">Гараж</button><button class="btn" id="r-menu">Меню</button></div>
+</div></div>
+
+<div id="credits" class="modal hidden"><div class="panel"><h2>Автори та ліцензії</h2>
+  <div class="credits">
+  <p><b>Гра, графіка, звукові ефекти</b> — оригінальні, зроблені спеціально для «Закарпатського Hill Climb»: усі машини, водій у кресані, пагорби, церкви й хати намальовані кодом; двигун, монети, пальне й удари синтезуються в браузері (WebAudio).</p>
+  <p><b>Фізика:</b> <a href="https://github.com/piqnt/planck.js" target="_blank" rel="noopener">planck.js</a> 1.5.1 — © Erin Catto, Ali Shakiba, ліцензія MIT.</p>
+  <p><b>Музика в заїзді:</b> «Determination — Anime Style Music», автор HydroGene (<a href="https://opengameart.org/content/determination-anime-style-music" target="_blank" rel="noopener">OpenGameArt</a>), CC0.</p>
+  <p><b>Музика в меню:</b> «A sailor's chant», автор Thimras (<a href="https://opengameart.org/content/a-sailors-chant" target="_blank" rel="noopener">OpenGameArt</a>), CC0.</p>
+  <p><b>Керування:</b> ГАЗ — права половина екрана, ГАЛЬМО — ліва (у повітрі газ нахиляє назад, гальмо — вперед). На комп’ютері: стрілки ← →, пауза — Esc.</p>
+  </div>
+  <div class="btns"><button class="btn green" id="credits-close">Гаразд</button></div></div></div>
+
+<div id="rotate" class="rotate hidden"><div class="ph"></div>Поверни телефон горизонтально<br><small style="font-size:15px;opacity:.85">так грати набагато зручніше</small><br><button class="btn" id="rot-ok" style="margin-top:18px">Грати так</button></div>
+
+<script src="vendor/planck.min.js"></script>
+<script src="js/config.js?v=2"></script>
+<script src="js/terrain.js?v=2"></script>
+<script src="js/physics.js?v=2"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/render.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
+<script>
+(function () {
+  const game = window.__hc = new HC.Game(document.getElementById('cv'));
+  HC.ui.init(game);
+  const q = new URLSearchParams(location.search);
+  if (q.get('map')) HC.save.map = q.get('map');
+  if (q.get('veh')) HC.save.veh = q.get('veh');
+  if (q.get('map') || q.get('veh')) HC.ui.toMenu();
+  document.getElementById('loading').classList.add('hidden');
+  const loop = (t) => { try { game.frame(t); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

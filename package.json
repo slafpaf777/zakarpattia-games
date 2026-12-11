@@ -1,0 +1,8 @@
+{
+  "name": "zakarpattia-games",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zakarpattia Runner and Zakarpattia Hill Climb",
+  "scripts": { "start": "node server/server.js" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,22 @@
+Background music (v6: two tracks, both quiet under the SFX — run gain 0.19 (was 0.55), menu gain 0.30)
+----------------
+[run] played during a run, tempo follows speed
+Title:   Determination - Anime Style Music
+Author:  HydroGene
+Source:  https://opengameart.org/content/determination-anime-style-music
+         (original file: https://opengameart.org/sites/default/files/determination.wav, 68.57 s, 44.1 kHz, loops seamlessly)
+License: CC0 1.0 Universal (Public Domain Dedication) — https://creativecommons.org/publicdomain/zero/1.0/
+         Author's note: "Credits are NOT mandatory, but it's still greatly appreciated" — credited in the in-game "Як грати" screen.
+File:    determination.mp3 — re-encoded from the WAV with ffmpeg/libmp3lame, 128 kbps stereo (~1.1 MB), unedited.
+Retrieved: 2026-10-04
+
+[menu] played quietly on the menu / game-over screens
+Title:   A sailor's chant
+Author:  Thimras
+Source:  https://opengameart.org/content/a-sailors-chant
+         (original file: https://opengameart.org/sites/default/files/oga_jam_menu_music_loopable.ogg, 68.09 s, 48 kHz Vorbis, loopable)
+License: CC0 1.0 Universal (Public Domain Dedication) — https://creativecommons.org/publicdomain/zero/1.0/
+File:    sailors_chant.mp3 — resampled to 44.1 kHz and re-encoded with ffmpeg/libmp3lame, 96 kbps (~0.8 MB), unedited.
+Retrieved: 2026-10-17
+
+All other audio (train horn "ту-ту", SFX, fallback kolomyika) is synthesized at runtime with WebAudio; all graphics are procedural/original.
