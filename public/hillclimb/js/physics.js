@@ -7,7 +7,7 @@
   class Physics {
     constructor(terrain, vdef, lv, map) {
       this.t = terrain; this.map = map; this.vdef = vdef;
-      this.world = new pl.World({ gravity: V(0, -10) });
+      this.world = new pl.World({ gravity: V(0, -10 * (map.gravity || 1)) });
       this.chunks = new Map();
       this.headHit = false;
       // back wall so you can't fall off the start
@@ -61,7 +61,7 @@
       md.center = V(md.center.x, md.center.y - 0.3 * (v.id === 'moto' ? 0.5 : 1)); ch.setMassData(md);
 
       const eng = lv.engine, sus = lv.suspension, tir = lv.tires;
-      this.torque = v.torque * (1 + 0.13 * eng);
+      this.torque = v.torque * (1 + 0.13 * eng * (this.map.torqueMul ? 0.5 : 1)) * (this.map.torqueMul || 1); // Moon: torque scaled with gravity so full gas doesn't backflip
       this.maxSpeed = v.maxSpeed * (1 + 0.045 * eng);
       this.wheels = []; this.joints = [];
       for (const wd of v.wheels) {
@@ -74,19 +74,25 @@
         this.wheels.push({ b: wb, r: wd.r, drive: wd.drive, def: wd, ground: false });
         this.joints.push(j);
       }
-      this.airTorque = v.airTorque;
+      this.airTorque = v.airTorque * (this.map.airMul || 1);
     }
     // input: gas, brake (booleans), hasFuel
     control(gas, brake, hasFuel) {
       const ch = this.chassis;
       const fwdV = ch.getLinearVelocity().x;
       this.grounded = this.wheels.some(w => w.ground);
+      // low gravity (Moon): traction control cuts drive torque while the nose lifts, otherwise full gas wheelies straight into a backflip
+      let tc = 1;
+      if (this.map.torqueMul && this.grounded) {
+        const p = ch.getPosition(), rel = ch.getAngle() - Math.atan(this.t.slope(p.x)), av = ch.getAngularVelocity();
+        if (rel > 0.18 && av > -0.3) tc = Math.max(0.08, 1 - (rel - 0.18) / 0.3 - Math.max(0, av) * 0.25);
+      }
       for (let i = 0; i < this.wheels.length; i++) {
         const w = this.wheels[i], j = this.joints[i];
         if (gas && hasFuel) {
           j.enableMotor(true);
           j.setMotorSpeed(-this.maxSpeed);
-          j.setMaxMotorTorque(this.torque * (0.15 + 0.85 * w.drive) * (w.drive > 0 ? 1 : 0.0001));
+          j.setMaxMotorTorque(tc * this.torque * (0.15 + 0.85 * w.drive) * (w.drive > 0 ? 1 : 0.0001));
         } else if (brake) {
           j.enableMotor(true);
           if (fwdV > 0.8) { j.setMotorSpeed(0); j.setMaxMotorTorque(this.torque * 1.6); }
@@ -98,7 +104,7 @@
       // rotation control: in the air gas tilts back / brake tilts forward (HCR feel). small effect on the ground too.
       const I = ch.getInertia();
       const k = (this.grounded ? 0.06 : 1) * this.airTorque * 9;
-      if (gas && hasFuel) ch.applyTorque(I * k, true);
+      if (gas && hasFuel) ch.applyTorque(I * k * (this.grounded ? tc : 1), true);
       if (brake) ch.applyTorque(-I * k, true);
     }
     step(dt) {

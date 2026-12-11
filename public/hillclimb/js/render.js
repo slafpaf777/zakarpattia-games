@@ -61,6 +61,21 @@
       // sky
       if (!this.skyGrad || this.skyMap !== m.id) { const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, m.sky[0]); sg.addColorStop(0.55, m.sky[1]); sg.addColorStop(1, m.sky[2]); this.skyGrad = sg; this.skyMap = m.id; }
       g.fillStyle = this.skyGrad; g.fillRect(0, 0, W, H);
+      if (m.moon) { // stars + Earth instead of sun and clouds
+        if (!this.stars) { this.stars = HC.makeStars(7); this.earth = HC.makeEarth(); }
+        const sw = this.stars.width * (H / 512) * 1.1, sh2 = H * 1.1; let x0 = -((cam.x * s * 0.015) % sw); if (x0 > 0) x0 -= sw;
+        for (let x = x0; x < W; x += sw) g.drawImage(this.stars, x, -cam.yRel * s * 0.01 - H * 0.05, sw + 1, sh2);
+        const ez = H * 0.27; g.drawImage(this.earth, W * 0.6 - ez / 2, H * 0.03 - Math.max(-H * 0.05, Math.min(H * 0.05, cam.yRel * s * 0.01)), ez, ez);
+      } else this.drawSun(g, W, H, cam, s, time);
+      for (const L of A.layers) {
+        const lh = H * L.hFrac, k = lh / L.c.height, lw = L.c.width * k;
+        const top = H * L.yFrac - lh + Math.max(-H * 0.2, Math.min(H * 0.25, cam.yRel * s * L.par * 0.6));
+        let x0 = -((cam.x * s * L.par) % lw); if (x0 > 0) x0 -= lw;
+        for (let x = x0; x < W; x += lw) g.drawImage(L.c, x, top, lw + 1, lh);
+        if (top + lh < H) { g.fillStyle = L.base; g.fillRect(0, top + lh - 1, W, H - top - lh + 1); }
+      }
+    }
+    drawSun(g, W, H, cam, s, time) {
       // sun glow
       const sxp = W * 0.8, syp = H * 0.16, sr = H * 0.5;
       const sun = g.createRadialGradient(sxp, syp, 0, sxp, syp, sr); sun.addColorStop(0, 'rgba(255,253,230,0.95)'); sun.addColorStop(0.08, 'rgba(255,250,215,0.85)'); sun.addColorStop(0.1, 'rgba(255,244,200,0.35)'); sun.addColorStop(1, 'rgba(255,244,200,0)');
@@ -71,14 +86,6 @@
         const c = this.clouds[i % 3]; if (!c) continue; const k = (0.45 + (i % 3) * 0.15) * H / 400;
         let x = (i * 700 * H / 400 - cam.x * s * 0.03 - time * 6 * (1 + i * 0.2)) % cw; if (x < -400 * k) x += cw;
         g.globalAlpha = 0.9; g.drawImage(c, x, H * (0.06 + (i * 0.07) % 0.22) - cam.yRel * s * 0.02, c.width * k, c.height * k); g.globalAlpha = 1;
-      }
-      // parallax layers
-      for (const L of A.layers) {
-        const lh = H * L.hFrac, k = lh / L.c.height, lw = L.c.width * k;
-        const top = H * L.yFrac - lh + Math.max(-H * 0.2, Math.min(H * 0.25, cam.yRel * s * L.par * 0.6));
-        let x0 = -((cam.x * s * L.par) % lw); if (x0 > 0) x0 -= lw;
-        for (let x = x0; x < W; x += lw) g.drawImage(L.c, x, top, lw + 1, lh);
-        if (top + lh < H) { g.fillStyle = L.base; g.fillRect(0, top + lh - 1, W, H - top - lh + 1); }
       }
     }
     draw(G, time) {
@@ -153,17 +160,35 @@
       g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1.8 * TEX; g.stroke(top);
       g.strokeStyle = m.soilDark; g.globalAlpha = 0.55; g.lineWidth = 1.25 * TEX; g.stroke(top); g.globalAlpha = 1;
       g.strokeStyle = m.grass[0]; g.lineWidth = 0.95 * TEX; g.stroke(top);
+      // rocky faces: steep cliff segments and rubble/jagged features get bare rock instead of grass
+      const rockF = (i) => { const sl = Math.abs(pts[i + 1][1] - pts[i][1]) / (0.5 * TEX); return sl > 1.2 || (m.feat && T.rockyAt(x0 + i * 0.5 + 0.25)); };
+      const rockP = new Path2D(), grassP = new Path2D(); let anyRock = false, prevR = null;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const r = rockF(i), P = r ? rockP : grassP; if (r) anyRock = true;
+        if (r !== prevR) P.moveTo(pts[i][0], pts[i][1]); P.lineTo(pts[i + 1][0], pts[i + 1][1]); prevR = r;
+      }
+      if (anyRock) {
+        const rc = m.snow ? ['#3e3a44', '#77727e', '#d9d4dd'] : m.quarry ? ['#4e3e30', '#8a735a', '#e2d2b6'] : m.moon ? ['#3a3c42', '#76787f', '#d0d2d8'] : ['#463c34', '#7d6e5e', '#cdbda4'];
+        g.lineJoin = 'miter'; g.lineCap = 'round';
+        g.strokeStyle = rc[0]; g.lineWidth = 3.0 * TEX; g.stroke(rockP);
+        g.strokeStyle = rc[1]; g.lineWidth = 1.9 * TEX; g.stroke(rockP);
+        g.save(); g.setLineDash([0.5 * TEX, 0.35 * TEX]); g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 0.07 * TEX;
+        for (const dy of [0.35, 0.75, 1.1]) { g.save(); g.translate(0.15 * TEX, dy * TEX); g.stroke(rockP); g.restore(); } g.restore();
+        g.strokeStyle = rc[2]; g.lineWidth = 0.3 * TEX; g.stroke(rockP);
+      }
       g.restore();
-      // grass / snow / gravel edge
+      // grass / snow / gravel edge (not on bare rock faces: those get a thin gravel rim, grass ends in a lip at the cliff top)
       const gw = m.snow ? 0.62 : 0.5;
       g.lineJoin = 'round'; g.lineCap = 'round';
-      g.strokeStyle = m.snow ? '#8fa9c6' : (m.quarry ? '#5d4d3e' : '#1f4a12'); g.lineWidth = (gw + 0.1) * TEX; g.stroke(top);
-      g.strokeStyle = m.grass[1]; g.lineWidth = gw * TEX; g.stroke(top);
-      g.save(); g.translate(0, -0.1 * TEX); g.strokeStyle = m.grass[2]; g.lineWidth = gw * 0.38 * TEX; g.stroke(top); g.restore();
+      g.strokeStyle = m.snow ? '#8fa9c6' : (m.quarry ? '#5d4d3e' : (m.moon ? '#3a3c42' : '#1f4a12')); g.lineWidth = (gw + 0.1) * TEX; g.stroke(grassP);
+      g.strokeStyle = m.grass[1]; g.lineWidth = gw * TEX; g.stroke(grassP);
+      g.save(); g.translate(0, -0.1 * TEX); g.strokeStyle = m.grass[2]; g.lineWidth = gw * 0.38 * TEX; g.stroke(grassP); g.restore();
+      if (anyRock) { g.strokeStyle = 'rgba(25,15,8,0.55)'; g.lineWidth = 0.12 * TEX; g.stroke(rockP); }
       // tufts / snow lumps / pebbles
       for (let x = x0; x <= x1; x += 0.5) {
         const h = HC.hash(Math.round(x * 2), G.map.seed + 3);
         if (h > (m.quarry ? 0.2 : 0.4)) continue;
+        if (Math.abs(T.slope(x)) > 1.0 || (m.feat && T.rockyAt(x))) continue;
         const sp = A.tufts[Math.floor(h * 40) % 4];
         const y = T.hs(x), a = Math.atan(T.slope(x));
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(this.sx(x), this.sy(y + 0.18)); g.rotate(-a);
@@ -254,7 +279,14 @@
       const goal = G.best > 0 ? Math.max(G.best, dist) : (Math.floor(dist / 250) + 1) * 250;
       this.bar(bx, 40 * u, bw, 12 * u, Math.min(1, dist / goal), ['#7fd3ff', '#2b6bd6']);
       if (G.best > 0) { const fx = bx + bw * Math.min(1, G.best / Math.max(G.best, dist)); g.fillStyle = '#f2c230'; g.strokeStyle = '#1d1410'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(fx, 36 * u); g.lineTo(fx, 56 * u); g.stroke(); g.beginPath(); g.moveTo(fx, 36 * u); g.lineTo(fx + 12 * u, 40 * u); g.lineTo(fx, 44 * u); g.closePath(); g.fill(); g.stroke(); }
-      if (G.airT > 0.45 && !G.dead) this.text('У повітрі ' + G.airT.toFixed(1) + ' с', W / 2, 70 * u, 15 * u, '#bfe8ff', 'center');
+      if (G.airT > HC.AIR_MIN && !G.dead) { // live air-time coin counter
+        const n = Math.round(G.airPend), pul = 1 + Math.min(0.35, G.airT * 0.04) + Math.sin(time * 14) * 0.03, fs = 19 * u * pul, ty = 74 * u;
+        const t1 = 'Політ ' + G.airT.toFixed(1) + ' с ', t2 = '+' + HC.fmt(n);
+        g.font = `900 ${fs}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; const w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, x0 = W / 2 - (w1 + w2 + fs * 1.1) / 2;
+        this.text(t1, x0, ty, fs, '#bfe8ff', 'left');
+        const cs2 = this.coinSp[25], kc2 = fs * 1.0 / cs2.px; g.save(); g.translate(x0 + w1 + fs * 0.5, ty); g.scale(kc2, kc2); g.drawImage(cs2.c, -cs2.ox * cs2.px, -cs2.oy * cs2.px); g.restore();
+        this.text(t2, x0 + w1 + fs * 1.1, ty, fs, '#ffe27a', 'left');
+      }
       // record + pause (top right)
       const pr = 22 * u, px = W - pad - pr - (G.safe ? G.safe.r : 0), py = 12 * u + pr;
       g.beginPath(); g.arc(px, py, pr, 0, TAU); const pg = g.createLinearGradient(0, py - pr, 0, py + pr); pg.addColorStop(0, '#ffffff'); pg.addColorStop(1, '#b9c4cc'); g.fillStyle = pg; g.fill(); g.lineWidth = 3 * u; g.strokeStyle = '#1d1410'; g.stroke();

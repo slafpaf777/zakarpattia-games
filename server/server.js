@@ -30,7 +30,7 @@ const SLACK = 1.15; // tolerance (eagle boost etc. doesn't change ground speed, 
 const GZ_EXT = new Set(['.html', '.js', '.css', '.glb', '.txt', '.json', '.svg']);
 const gzCache = new Map(); // file -> {mtime, buf}
 const MIME = { '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.txt': 'text/plain; charset=utf-8' };
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -48,7 +48,7 @@ function saveBoard() {
 
 // ---------- Hill Climb board ----------
 const HC_FILE = path.join(DATA_DIR, 'hc_leaderboard.json');
-const HC_MAPS = ['polonyna', 'village', 'winter', 'quarry'];
+const HC_MAPS = ['polonyna', 'village', 'winter', 'quarry', 'moon'];
 const HC_MAX_SPEED = 26; // m/s — faster than any upgraded vehicle on any map (~21 m/s measured)
 let hcBoard = {};
 try { hcBoard = JSON.parse(fs.readFileSync(HC_FILE, 'utf8')) || {}; } catch { hcBoard = {}; }

@@ -28,7 +28,7 @@
       this.best = HC.best(mapId, vehId);
       this.parts.length = 0; this.floats.length = 0;
       this.fuel = 1; this.dist = 0; this.runCoins = 0; this.bonus = 0; this.dead = false; this.deadT = 0; this.outT = 0; this.flipT = 0;
-      this.airT = 0; this.airRot = 0; this.wheelieT = 0; this.rpm = 0; this.speed = 0; this.smokeT = 0; this.lowBeep = 0; this.maxAir = 0; this.flips = 0;
+      this.airT = 0; this.airPend = 0; this.bankT = 0; this.bankAmt = 0; this.airCoins = 0; this.airRot = 0; this.wheelieT = 0; this.rpm = 0; this.speed = 0; this.smokeT = 0; this.lowBeep = 0; this.maxAir = 0; this.flips = 0;
       this.coinIdx = 0; this.fuelIdx = 0;
       this.car = { id: vehId, def: this.vdef, x: 0, y: 0, a: 0, wheels: this.ph.wheels.map(() => ({ x: 0, y: 0, a: 0 })), headOff: [0, 0], hv: [0, 0], empty: false };
       this.prev = null; this.snap(); this.prev = this.cur; this.interp(1);
@@ -45,9 +45,9 @@
       c.x = lerp(a.x, b.x, t); c.y = lerp(a.y, b.y, t); c.a = lerp(a.a, b.a, t);
       b.w.forEach((w, i) => { const pw = a.w[i]; c.wheels[i].x = lerp(pw[0], w[0], t); c.wheels[i].y = lerp(pw[1], w[1], t); c.wheels[i].a = lerp(pw[2], w[2], t); });
     }
-    menu(mapId, vehId) { this.adv = null; this.mode = 'classic'; this.ctrlOverride = null; this.load(mapId, vehId); this.state = 'menu'; this.audio.engineStop(); this.audio.play('menu'); }
+    menu(mapId, vehId) { this.adv = null; this.mode = 'classic'; this.ctrlOverride = null; this.noCrash = false; this.load(mapId, vehId); this.state = 'menu'; this.audio.engineStop(); this.audio.play('menu'); }
     start(mapId, vehId, mode) {
-      this.adv = null; this.ctrlOverride = null; this.mode = mode === 'adv' ? 'adv' : 'classic';
+      this.adv = null; this.ctrlOverride = null; this.noCrash = false; this.mode = mode === 'adv' ? 'adv' : 'classic';
       this.load(mapId, vehId); this.state = 'play'; this.acc = 0;
       this.audio.unlock(); this.audio.engineStart(vehId); this.audio.play('run');
       if (HC.online) HC.online.startRun();
@@ -153,18 +153,26 @@
           this.burst(f.x, fy, 12, '#ffcf6a', 'spark', 0.14);
         }
       }
-      // air time / flips / wheelie
+      // air time / flips / wheelie. Air-time coins (HCR-style): pay continuously while all wheels are off the ground,
+      // accelerating with time (≈30 + 40·t coins/s), banked shortly after landing; a crash before banking loses them.
       const anyWheel = ph.wheels.some(w => w.ground), airborne = !anyWheel && !ph.chassisGround;
-      if (airborne) { this.airT += DT; this.airRot += ang - (this.prevAng === undefined ? ang : this.prevAng); }
-      else {
-        if (this.airT > 0.35) {
-          const flips = Math.floor((Math.abs(this.airRot) + 0.75) / TAU);
-          const vy = Math.abs(this.lastLandVy || 0); this.audio.land(vy);
-          if (flips > 0) { const b = 300 * flips * (flips + 1) / 2; this.addBonus((this.airRot > 0 ? 'Сальто назад' : 'Сальто вперед') + (flips > 1 ? ' ×' + flips : '') + '! +' + b, b); this.flips += flips; }
-          if (this.airT > 1.1) { const b = Math.round(this.airT * 40); this.addBonus('Політ ' + this.airT.toFixed(1) + ' с! +' + b, b); }
-          this.maxAir = Math.max(this.maxAir, this.airT);
+      if (airborne) {
+        if (this.bankT > 0) this.bankAir();
+        this.airT += DT; this.airRot += ang - (this.prevAng === undefined ? ang : this.prevAng);
+        this.airPend += Math.min(HC.AIR_MAX_RATE, HC.AIR_RATE0 + HC.AIR_RATE1 * this.airT) * DT;
+      } else {
+        if (this.airT > 0) {
+          if (this.airT > 0.35) {
+            const flips = Math.floor((Math.abs(this.airRot) + 0.75) / TAU);
+            const vy = Math.abs(this.lastLandVy || 0); this.audio.land(vy);
+            if (flips > 0) { const b = 300 * flips * (flips + 1) / 2; this.addBonus((this.airRot > 0 ? 'Сальто назад' : 'Сальто вперед') + (flips > 1 ? ' ×' + flips : '') + '! +' + b, b); this.flips += flips; }
+            this.maxAir = Math.max(this.maxAir, this.airT);
+          }
+          if (this.airT >= HC.AIR_MIN && this.airPend >= 1) { this.bankT = 0.3; this.bankAirT = this.airT; this.bankAmt = Math.round(this.airPend); }
+          this.airPend = 0;
         }
         this.airT = 0; this.airRot = 0;
+        if (this.bankT > 0) { this.bankT -= DT; if (this.bankT <= 0 && !ph.headHit) this.bankAir(); }
       }
       this.lastLandVy = v.y; this.prevAng = ang;
       const rear = ph.wheels[0].ground, front = ph.wheels[1].ground;
@@ -177,7 +185,7 @@
         const rate = (gas || brake) ? Math.min(1, 0.15 + slip * 0.12 + sp * 0.02) : sp * 0.01;
         if (Math.random() < rate) {
           const q = w.b.getPosition(), dir = Math.sign(om || 1), col = this.map.dust[Math.floor(Math.random() * 3)];
-          this.parts.push({ type: 'dirt', x: q.x - dir * w.r * 0.6, y: q.y - w.r * 0.85, vx: -dir * (1.5 + Math.random() * 3) + v.x * 0.3, vy: 1.5 + Math.random() * 3.5, life: 0.7 + Math.random() * 0.5, max: 1.2, size: 0.05 + Math.random() * 0.09, col, g: -14 });
+          this.parts.push({ type: 'dirt', x: q.x - dir * w.r * 0.6, y: q.y - w.r * 0.85, vx: -dir * (1.5 + Math.random() * 3) + v.x * 0.3, vy: 1.5 + Math.random() * 3.5, life: 0.7 + Math.random() * 0.5, max: 1.2, size: 0.05 + Math.random() * 0.09, col, g: -14 * (this.map.gravity || 1) });
         }
       });
       this.smokeT -= DT;
@@ -187,7 +195,9 @@
         this.parts.push({ type: 'smoke', x: p.x + ex * c1 - ey * s1, y: p.y + ex * s1 + ey * c1, vx: v.x * 0.6 - 0.6 * c1 + (Math.random() - 0.5) * 0.3, vy: v.y * 0.6 + 0.7, life: 0.9, max: 0.9, size: 0.12 + (gas ? 0.08 : 0), col: this.vdef.id === 'tractor' ? '#5a5a5a' : '#9a9a9a', g: 0.6 });
       }
       // end conditions
+      if (this.noCrash) { ph.headHit = false; this.flipT = 0; } // adventure gate cutscene: never die while the game is driving
       if (ph.headHit) {
+        this.loseAir();
         this.dead = true; this.deadReason = CRASH[Math.floor(Math.random() * CRASH.length)]; this.deadKind = 'crash';
         this.audio.crash(); this.cam.shake = 0.5; this.burst(p.x, p.y + 1, 16, '#ffffff', 'spark', 0.18);
         this.floats.push({ text: 'БАЦ!', screen: true, big: true, life: 1.4, col: '#ff6b5a' });
@@ -201,6 +211,11 @@
       if (up < -0.2 && sp < 0.8 && (ph.chassisGround || anyWheel)) { this.flipT += DT; if (this.flipT > 2.2) { this.dead = true; this.deadKind = 'flip'; this.deadReason = 'Перекинувся! Колеса дивляться в небо.'; this.deadT = 0.6; } }
       else this.flipT = 0;
     }
+    bankAir() { // landing confirmed (no head crash right after touchdown) -> pay the flight
+      const b = this.bankAmt || 0; this.bankT = 0; this.bankAmt = 0; if (b <= 0) return;
+      this.airCoins += b; this.addBonus('Політ ' + this.bankAirT.toFixed(1) + ' с! +' + HC.fmt(b), b);
+    }
+    loseAir() { const b = Math.round(this.airPend) + (this.bankAmt || 0); this.airPend = 0; this.bankAmt = 0; this.bankT = 0; this.airT = 0; if (b >= 5) this.floats.push({ text: 'Політ зірвано! −' + HC.fmt(b), screen: true, big: false, life: 1.4, col: '#ff8a6a' }); }
     addBonus(text, b) { this.bonus += b; HC.save.coins += b; this.audio.bonus(); this.floats.push({ text, screen: true, big: true, life: 1.6, col: '#ffe27a' }); }
     burst(x, y, n, col, type, size) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = 1 + Math.random() * 3; this.parts.push({ type, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 1, life: 0.5 + Math.random() * 0.4, max: 0.9, size: size * (0.6 + Math.random() * 0.6), col, g: -4 }); } }
 
@@ -237,7 +252,7 @@
       }
       this.interp(this.state === 'play' || this.state === 'menu' ? Math.min(1, this.acc / DT) : 1);
       // engine sound
-      if (this.state === 'play') this.audio.engineUpdate(this.rpm, (this.ctrlOverride || this.input).gas && this.fuel > 0 && !this.dead ? 1 : 0, !this.dead && this.fuel > 0);
+      if (this.state === 'play') this.audio.engineUpdate(this.rpm, (this.ctrlOverride || this.input).gas && this.fuel > 0 && !this.dead ? 1 : 0, !this.dead && this.fuel > 0, this.speed);
       // camera
       const R = this.R, c = this.car, cam = this.cam, k = 1 - Math.exp(-dtr * 6);
       if (this.state === 'menu') {
@@ -245,10 +260,11 @@
         cam.x = lerp(cam.x, c.x, k); cam.y = lerp(cam.y, c.y + 0.35, k);
       } else {
         const v = this.ph.chassis.getLinearVelocity(), spd = Math.hypot(v.x, v.y);
-        const vh = 7.6 + (spd < 0.15 ? 0 : Math.min(spd, 24) * 0.14); cam.viewH = lerp(cam.viewH, vh, 1 - Math.exp(-dtr * 1.5)); if (Math.abs(cam.viewH - vh) < 0.002) cam.viewH = vh;
+        const hAir = this.map.moon ? Math.max(0, c.y - this.terrain.hs(c.x) - 1.5) : 0; // Moon: zoom out on long, high flights
+        const vh = 7.6 + (spd < 0.15 ? 0 : Math.min(spd, 24) * 0.14) + Math.min(7, hAir * 0.45); cam.viewH = lerp(cam.viewH, vh, 1 - Math.exp(-dtr * 1.5)); if (Math.abs(cam.viewH - vh) < 0.002) cam.viewH = vh;
         const s = Math.min(R.H, R.W * 0.62) / cam.viewH;
         const tx = c.x + (R.W * 0.5 - R.W * 0.36) / s + Math.max(-2, Math.min(4, v.x * 0.22));
-        const ahead = this.terrain.hs(c.x + 7 + Math.max(0, v.x) * 0.3) + 1.2, ty = lerp(c.y, ahead, 0.4) + cam.viewH * 0.03;
+        const ahead = this.terrain.hs(c.x + 7 + Math.max(0, v.x) * 0.3) + 1.2, ty = Math.max(lerp(c.y, ahead, 0.4) + cam.viewH * 0.03, c.y - cam.viewH * 0.28); // keep a high-flying car in view
         cam.x = lerp(cam.x, tx, 1 - Math.exp(-dtr * 7)); cam.y = lerp(cam.y, ty, 1 - Math.exp(-dtr * 4));
         // settle exactly once close (no endless sub-pixel drift when the vehicle has stopped)
         if (Math.abs(cam.x - tx) < 0.004) cam.x = tx; if (Math.abs(cam.y - ty) < 0.004) cam.y = ty;

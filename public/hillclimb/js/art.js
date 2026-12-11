@@ -373,6 +373,16 @@
     cabin: (g) => { rr(g, -1.6, -1.8, 3.2, 1.8, 0.05); fs(g, lg(g, 0, -1.8, 0, 0, ['#8a5a2e', '#5a3518']), 0.06); rr(g, -0.5, -1.3, 0.7, 0.6, 0.05); fs(g, '#ffd36b', 0.05); g.beginPath(); g.moveTo(-2.0, -1.7); g.lineTo(0, -3.1); g.lineTo(2.0, -1.7); g.closePath(); fs(g, '#5a3a24', 0.06); g.beginPath(); g.moveTo(-2.05, -1.72); g.lineTo(0, -3.15); g.lineTo(2.05, -1.72); g.lineTo(1.6, -1.95); g.lineTo(0, -2.85); g.lineTo(-1.6, -1.95); g.closePath(); fs(g, '#f6f9fc', 0.04); },
     rock: (g) => { g.beginPath(); g.moveTo(-1.2, 0.1); g.lineTo(-1.0, -0.7); g.lineTo(-0.3, -1.2); g.lineTo(0.5, -1.05); g.lineTo(1.2, -0.4); g.lineTo(1.3, 0.1); g.closePath(); fs(g, lg(g, -1, -1, 1, 0, ['#b3a796', '#857866', '#5c5245']), 0.06); g.beginPath(); g.moveTo(-0.3, -1.2); g.lineTo(-0.1, -0.5); g.lineTo(0.5, -1.05); g.lineWidth = 0.04; g.strokeStyle = 'rgba(0,0,0,0.3)'; g.stroke(); },
     crane: (g) => { rr(g, -1.4, -1.1, 2.0, 0.9, 0.1); fs(g, '#f2b01e', 0.06); rr(g, -1.6, -0.3, 2.4, 0.35, 0.15); fs(g, '#333', 0.05); rr(g, -0.9, -2.0, 0.9, 0.9, 0.05); fs(g, '#f2b01e', 0.06); rr(g, -0.8, -1.9, 0.5, 0.5, 0.03); fs(g, '#9ed2f0', 0.03); tube(g, [[0.4, -1.0], [1.7, -2.4], [2.4, -1.0]], 0.16, '#f2b01e'); g.beginPath(); g.moveTo(2.1, -1.0); g.lineTo(2.8, -0.9); g.lineTo(2.5, -0.4); g.closePath(); fs(g, '#666', 0.05); },
+    moonrock: (g) => { g.beginPath(); g.moveTo(-1.1, 0.1); g.lineTo(-0.9, -0.55); g.lineTo(-0.2, -0.95); g.lineTo(0.6, -0.8); g.lineTo(1.15, -0.25); g.lineTo(1.2, 0.1); g.closePath(); fs(g, lg(g, -1, -1, 1, 0, ['#c9cbd1', '#8d8f96', '#5d5f66']), 0.06);
+      for (const [x, y, r] of [[-0.35, -0.45, 0.16], [0.35, -0.4, 0.11], [0.05, -0.75, 0.07]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2); g.fillStyle = 'rgba(40,40,50,0.35)'; g.fill(); } },
+    uaflag: (g) => { tube(g, [[0, 0.2], [0, -3.2]], 0.07, '#d9dbe0'); rr(g, 0.04, -3.15, 1.5, 0.5, 0.03); fs(g, '#0057b7', 0.04); rr(g, 0.04, -2.65, 1.5, 0.5, 0.03); fs(g, '#ffd700', 0.04);
+      tube(g, [[0.04, -3.15], [1.56, -3.15]], 0.05, '#d9dbe0'); g.beginPath(); g.ellipse(0, 0.12, 0.45, 0.1, 0, 0, Math.PI * 2); g.fillStyle = 'rgba(30,30,40,0.3)'; g.fill(); },
+    lander: (g) => { for (const sx of [-1, 1]) tube(g, [[sx * 0.55, -0.9], [sx * 1.15, 0.05]], 0.08, '#c9a227'); for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 1.15, 0.05, 0.22, 0.07, 0, 0, Math.PI * 2); fs(g, '#d8d8d8', 0.03); }
+      g.beginPath(); g.moveTo(-0.8, -0.7); g.lineTo(0.8, -0.7); g.lineTo(0.7, -1.4); g.lineTo(-0.7, -1.4); g.closePath(); fs(g, lg(g, 0, -1.4, 0, -0.7, ['#f2d36b', '#b8860b']), 0.05);
+      g.beginPath(); g.moveTo(-0.55, -1.4); g.lineTo(0.55, -1.4); g.lineTo(0.42, -2.2); g.lineTo(-0.42, -2.2); g.closePath(); fs(g, lg(g, -0.5, 0, 0.5, 0, ['#f4f5f7', '#a8acb4']), 0.05);
+      rr(g, -0.22, -2.05, 0.44, 0.3, 0.05); fs(g, '#28324a', 0.03); rr(g, -0.5, -1.25, 0.32, 0.2, 0.03); fs(g, '#0057b7', 0.02); rr(g, -0.5, -1.05, 0.32, 0.2, 0.03); fs(g, '#ffd700', 0.02);
+      tube(g, [[0.25, -2.2], [0.45, -2.75]], 0.04, '#d9dbe0'); circ(g, 0.45, -2.78, 0.07); fs(g, '#ff4a3a', 0.02); },
+    antenna: (g) => { tube(g, [[0, 0.1], [0, -1.6]], 0.09, '#9a9ea8'); g.beginPath(); g.ellipse(0.15, -1.9, 0.75, 0.32, -0.6, 0, Math.PI * 2); fs(g, lg(g, -0.6, -2.2, 0.6, -1.6, ['#f4f5f7', '#9a9ea8']), 0.05); tube(g, [[0.15, -1.9], [0.55, -2.4]], 0.03, '#555'); circ(g, 0.57, -2.43, 0.06); fs(g, '#7fd3ff', 0.02); },
     cone: (g) => { g.beginPath(); g.moveTo(-0.3, 0); g.lineTo(0, -0.9); g.lineTo(0.3, 0); g.closePath(); fs(g, '#ff7a1a', 0.04); g.fillStyle = '#fff'; g.fillRect(-0.15, -0.5, 0.3, 0.12); },
   };
   HC.makeDecor = (k, m) => sprite(6, 5, 3, 4.6, 48, (g) => DECOR[k](g, m));
@@ -396,6 +406,7 @@
     const R = rnd(seed);
     if (m.snow) { g.beginPath(); g.ellipse(0, 0, 0.45, 0.16, 0, Math.PI, Math.PI * 2); fs(g, '#ffffff'); return; }
     if (m.quarry) { g.beginPath(); g.ellipse(0, 0.02, 0.22, 0.14, 0, Math.PI, Math.PI * 2); fs(g, '#8d7e64', 0.04); return; }
+    if (m.moon) { const r = 0.1 + R() * 0.14; g.beginPath(); g.ellipse(0, 0.04, r * 1.4, r * 0.7, 0, Math.PI, Math.PI * 2); fs(g, '#b4b6bd', 0.03, '#45474d'); return; }
     for (let k = 0; k < 7; k++) {
       const x = (k - 3) * 0.07 + (R() - 0.5) * 0.05, h = 0.25 + R() * 0.3, lean = (R() - 0.5) * 0.3 + (k - 3) * 0.05;
       g.beginPath(); g.moveTo(x - 0.045, 0.05); g.quadraticCurveTo(x + lean * 0.5, -h * 0.5, x + lean, -h); g.quadraticCurveTo(x + lean * 0.3, -h * 0.4, x + 0.045, 0.05); g.closePath();
@@ -426,7 +437,40 @@
     g.fillStyle = roof; g.beginPath(); g.moveTo(x - s * 0.68, y - s * 0.5); g.lineTo(x - s * 0.2, y - s * 1.0); g.lineTo(x + s * 0.2, y - s * 1.0); g.lineTo(x + s * 0.68, y - s * 0.5); g.fill();
     if (win) { g.fillStyle = win; g.fillRect(x - s * 0.3, y - s * 0.4, s * 0.18, s * 0.16); g.fillRect(x + s * 0.1, y - s * 0.4, s * 0.18, s * 0.16); }
   }
+  function moonLayers(m) { // grey lunar ranges with crater pocks, no trees
+    const R = rnd(m.seed * 31 + 3), layers = [];
+    const pocks = (g, r, n, H, col) => { for (let i = 0; i < n; i++) { const x = R() * TW, y = r(x) + 14 + R() * (H - r(x) - 20) * 0.5, w = 10 + R() * 26; g.beginPath(); g.ellipse(x, y, w, w * 0.28, 0, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.beginPath(); g.ellipse(x, y - w * 0.06, w * 0.8, w * 0.18, 0, Math.PI, Math.PI * 2); g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 2; g.stroke(); } };
+    { const H = 620, c = cv(TW, H), g = c.getContext('2d'), r1 = ridge(R, 8, 110, 430, H);
+      fill(g, r1, H, lg(g, 0, 150, 0, H, ['#5d6172', '#2c2f3c'])); g.save(); g.beginPath(); for (let x = 0; x <= TW; x += 8) g.lineTo(x, r1(x)); for (let x = TW; x >= 0; x -= 8) g.lineTo(x, r1(x) + 18); g.closePath(); g.fillStyle = 'rgba(220,225,240,0.35)'; g.fill(); g.restore();
+      layers.push({ c, par: 0.07, yFrac: 0.62, hFrac: 0.62, base: '#2c2f3c' }); }
+    { const H = 420, c = cv(TW, H), g = c.getContext('2d'), r = ridge(R, 6, 60, 230, H);
+      fill(g, r, H, lg(g, 0, 120, 0, H, ['#7b7e89', '#4c4f5a'])); pocks(g, r, 40, H, 'rgba(30,32,42,0.35)');
+      layers.push({ c, par: 0.25, yFrac: 0.78, hFrac: 0.42, base: '#4c4f5a' }); }
+    { const H = 360, c = cv(TW, H), g = c.getContext('2d'), r = ridge(R, 5, 60, 160, H);
+      fill(g, r, H, lg(g, 0, 90, 0, H, [m.hill1, m.hill2])); pocks(g, r, 30, H, 'rgba(35,37,45,0.4)');
+      layers.push({ c, par: 0.45, yFrac: 0.92, hFrac: 0.4, base: m.hill2 }); }
+    return layers;
+  }
+  // starfield + Earth (with a tiny Carpathian arc, as seen from the Moon) for the Moon sky
+  HC.makeStars = (seed) => { const R = rnd(seed), c = cv(1024, 512), g = c.getContext('2d');
+    for (let i = 0; i < 420; i++) { const x = R() * 1024, y = R() * 512, r = R() < 0.92 ? 0.6 + R() * 0.9 : 1.4 + R() * 1.2; g.globalAlpha = 0.35 + R() * 0.65; g.fillStyle = R() < 0.15 ? '#ffe9c4' : (R() < 0.2 ? '#cfe0ff' : '#ffffff'); circ(g, x, y, r); g.fill(); }
+    g.globalAlpha = 0.07; for (let i = 0; i < 30; i++) { circ(g, 300 + i * 18 + R() * 60, 120 + i * 8 + R() * 60, 30 + R() * 40); g.fillStyle = '#b9c6ff'; g.fill(); } g.globalAlpha = 1; return c; };
+  HC.makeEarth = () => { const N = 256, c = cv(N, N), g = c.getContext('2d'), r = N * 0.36, cx = N / 2, cy = N / 2;
+    const glow = g.createRadialGradient(cx, cy, r * 0.9, cx, cy, r * 1.35); glow.addColorStop(0, 'rgba(120,180,255,0.55)'); glow.addColorStop(1, 'rgba(120,180,255,0)'); g.fillStyle = glow; g.fillRect(0, 0, N, N);
+    g.save(); circ(g, cx, cy, r); g.clip();
+    g.fillStyle = lg(g, cx - r, cy - r, cx + r, cy + r, ['#5fb4ff', '#1f6fd1', '#0d3b85']); g.fillRect(0, 0, N, N);
+    // Europe-ish landmass, Ukraine highlighted, Carpathian arc in the west of it
+    g.fillStyle = '#5c9a3c'; g.beginPath(); g.moveTo(cx - r * 0.9, cy - r * 0.35); g.bezierCurveTo(cx - r * 0.4, cy - r * 0.75, cx + r * 0.5, cy - r * 0.7, cx + r * 0.95, cy - r * 0.3); g.lineTo(cx + r, cy + r * 0.15); g.bezierCurveTo(cx + r * 0.4, cy + r * 0.05, cx + r * 0.1, cy + r * 0.35, cx - r * 0.2, cy + r * 0.3); g.bezierCurveTo(cx - r * 0.5, cy + r * 0.2, cx - r * 0.7, cy + r * 0.05, cx - r * 0.9, cy - r * 0.35); g.fill();
+    g.fillStyle = '#c9b56a'; g.beginPath(); g.ellipse(cx + r * 0.45, cy + r * 0.55, r * 0.5, r * 0.22, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffd700'; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(cx - r * 0.05, cy - r * 0.32); g.bezierCurveTo(cx + r * 0.2, cy - r * 0.42, cx + r * 0.55, cy - r * 0.36, cx + r * 0.62, cy - r * 0.2); g.bezierCurveTo(cx + r * 0.5, cy - r * 0.02, cx + r * 0.2, cy - r * 0.02, cx, cy - r * 0.08); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = '#3d5a2a'; g.lineWidth = N * 0.022; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - r * 0.2, cy - r * 0.36); g.quadraticCurveTo(cx - r * 0.02, cy - r * 0.28, cx - r * 0.06, cy - r * 0.08); g.stroke();
+    g.fillStyle = '#ffffff'; for (const [a, b] of [[-0.16, -0.34], [-0.06, -0.27], [-0.04, -0.16]]) { g.beginPath(); g.moveTo(cx + r * a - 3, cy + r * b + 2); g.lineTo(cx + r * a, cy + r * b - 4); g.lineTo(cx + r * a + 3, cy + r * b + 2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,0.75)'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(cx - r * 0.6 + i * r * 0.22, cy + r * (0.1 + (i % 3) * 0.18) - r * 0.6 * (i % 2), r * 0.22, r * 0.06, -0.3, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(cx, cy - r * 0.95, r * 0.5, r * 0.12, 0, 0, Math.PI * 2); g.fill();
+    const sh = g.createLinearGradient(cx - r, 0, cx + r, 0); sh.addColorStop(0, 'rgba(0,0,15,0)'); sh.addColorStop(0.62, 'rgba(0,0,15,0.05)'); sh.addColorStop(1, 'rgba(0,0,15,0.78)'); g.fillStyle = sh; g.fillRect(0, 0, N, N);
+    g.restore(); return c; };
   HC.makeLayers = (m) => {
+    if (m.moon) return moonLayers(m);
     const R = rnd(m.seed * 31 + 3), layers = [];
     // far mountains (two ranges + snow caps)
     { const H = 620, c = cv(TW, H), g = c.getContext('2d');

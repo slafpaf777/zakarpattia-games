@@ -68,3 +68,15 @@ PBR-ТЕКСТУРИ (Poly Haven, CC0; зменшено до 256–1024 px, JPG)
 Physics: planck.js 1.5.1 (https://github.com/piqnt/planck.js) — MIT License, (c) Erin Catto, Ali Shakiba. File: public/hillclimb/vendor/planck.min.js (+ planck-LICENSE.txt)
 Music: reuses ../audio/determination.mp3 (HydroGene, CC0) and ../audio/sailors_chant.mp3 (Thimras, CC0) — see audio/CREDITS.txt
 All graphics (vehicles, driver, terrain, backgrounds, pickups, HUD) are original, drawn procedurally in code; all SFX (engine, coins, fuel, crash) synthesized with WebAudio.
+
+Закарпатський Hill Climb — звуки транспорту (hillclimb/sfx/, 2026-12-11)
+------------------------------------------------------------------------
+- Джип: engine_jeep.ogg/.mp3 — "engine.ogg" з Kenney "Starter Kit Racing", Kenney
+  https://github.com/KenneyNL/Starter-Kit-Racing — CC0 1.0
+- Віз: cart_rattle.ogg/.mp3 — "WWS Woodenwagon", Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Woodenwagon.ogg — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) — АТРИБУЦІЯ ОБОВ'ЯЗКОВА
+- Трактор: engine_tractor.ogg/.mp3 — "Zetor_6945_Engine_Low_Rev_Loop.wav", mickyman5000
+  https://freesound.org/people/mickyman5000/sounds/340700/ — CC0 1.0
+- Мотоцикл: engine_moto.ogg/.mp3 — "Victory Motorcyle Idle.wav", reg7783
+  https://freesound.org/people/reg7783/sounds/632631/ — CC0 1.0
+  Зміни: моно, обрізано, зациклено з кросфейдом, нормалізовано ~-16 LUFS. Докладніше: hillclimb/sfx/CREDITS.txt

@@ -26,7 +26,7 @@ with sync_playwright() as p:
         pg.tap('#btn-adv'); time.sleep(0.4); pg.evaluate("__hc.input.kGas=true;__hc.updInput()"); time.sleep(3)
         pg.evaluate("__hc.adv.debugGate()")
         shot = False; ph = None
-        for i in range(80):
+        for i in range(250):
             time.sleep(0.1); ph = pg.evaluate("__hc.adv.phase")
             if ph == 'exit' and not shot: time.sleep(0.25); pg.screenshot(path=OUT + f'adv_transition{sfx}.png'); shot = True
             if ph == 'foot': break

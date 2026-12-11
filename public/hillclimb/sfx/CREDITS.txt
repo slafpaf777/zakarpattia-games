@@ -1,0 +1,79 @@
+Закарпатський Hill Climb — звуки двигунів / vehicle engine loops — Credits / Ліцензії
+=====================================================================================
+Retrieved: 2026-12-11. All four loops: mono, 44.1 kHz, delivered as .ogg (Vorbis, q4) and .mp3 (96 kbps CBR).
+
+LOOPING NOTE
+- Use the .ogg files for looping. Ogg Vorbis decodes sample-exactly, so the loop seam stays clean.
+- The .mp3 files carry about 25 ms of encoder delay at the start and some padding at the end (no gapless
+  LAME/Xing header), so looping an MP3 gives a short silent gap or click at each repeat. Use MP3 only as a
+  fallback, or set explicit loop points that skip the padding.
+
+-------------------------------------------------------------------------------------
+[джип / jeep]  engine_jeep.ogg (5.49 s, 52.5 KB)  engine_jeep.mp3 (5.54 s incl. padding, 66.5 KB)
+Title:    engine.ogg — engine loop from "Starter Kit Racing" (Kenney)
+Author:   Kenney (kenney.nl)
+Source:   https://github.com/KenneyNL/Starter-Kit-Racing  (file: audio/engine.ogg)
+          raw: https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/audio/engine.ogg
+License:  CC0 1.0 Universal (Public Domain Dedication) — https://creativecommons.org/publicdomain/zero/1.0/
+          (stated in the repository README: "Assets included in this package (2D sprites, 3D models and
+          sound effects) are CC0 licensed")
+Original: 8.00 s stereo OGG, steady-RPM engine loop.
+Edits:    downmixed to mono; cut 0.06–5.55 s; loop join chosen on level/slope-matched points and made
+          seamless with a 0.15 s equal-power crossfade of the continuation into the start; normalized to
+          about -16 LUFS (measured -16.7 LUFS ogg, true peak -1.5 dBTP); encoded to OGG Vorbis and MP3.
+Character: mid-range steady engine loop. Base pitch: strong low periodicity at about 28 Hz (harmonics at
+          56 and 84 Hz), i.e. roughly 850 rpm on a 4-cylinder 4-stroke.
+
+-------------------------------------------------------------------------------------
+[віз / horse-drawn wooden cart]  cart_rattle.ogg (5.33 s, 51.2 KB)  cart_rattle.mp3 (5.38 s incl. padding, 64.6 KB)
+Title:    WWS Woodenwagon.ogg — "The sound of wagon on the pavement"
+Author:   Work With Sounds / Museum of Municipal Engineering
+          (recorded at the National Museum of Agriculture, Szreniawa, Poland; wooden wheels)
+Source:   https://commons.wikimedia.org/wiki/File:WWS_Woodenwagon.ogg
+License:  CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/   ** ATTRIBUTION REQUIRED **
+          Suggested credit: "Wooden wagon sound: Work With Sounds / Museum of Municipal Engineering,
+          CC BY 4.0, via Wikimedia Commons (edited: trimmed, looped, mono)"
+Original: 16.38 s stereo OGG.
+Edits:    downmixed to mono; high-pass filtered at 60 Hz (removes rumble); cut about 4.77–10.10 s; loop join
+          on level/slope-matched points with a 0.30 s equal-power crossfade; gentle peak limiting so it
+          could reach about -16 LUFS (measured -16.0 LUFS ogg); encoded to OGG Vorbis and MP3.
+Character: wooden cart rolling and rattling over pavement, no engine. No tonal pitch; broadband rattle and
+          creak with energy around 300–600 Hz.
+
+-------------------------------------------------------------------------------------
+[трактор / tractor]  engine_tractor.ogg (4.14 s, 49.2 KB)  engine_tractor.mp3 (4.18 s incl. padding, 50.2 KB)
+Title:    Zetor_6945_Engine_Low_Rev_Loop.wav
+Author:   mickyman5000
+Source:   https://freesound.org/people/mickyman5000/sounds/340700/
+          (Freesound needs a login for the original WAV, so the public HQ MP3 preview was used:
+          https://cdn.freesound.org/previews/340/340700_4959511-hq.mp3)
+License:  Creative Commons 0 (CC0 1.0) — https://creativecommons.org/publicdomain/zero/1.0/
+          (shown on the Freesound page)
+Original: 5.00 s loop, steady low-rev tractor diesel with a clear chug.
+Edits:    downmixed to mono; cut about 0.39–4.53 s; loop join on level/slope-matched points with a 0.20 s
+          equal-power crossfade; gentle peak limiting of the chug transients; normalized (measured
+          -17.2 LUFS ogg, a bit under -16 because the peaks hit the ceiling); encoded to OGG Vorbis and MP3.
+Character: low diesel chug. Base pitch: chug rate about 16 Hz (about 490 rpm on a 4-cylinder 4-stroke, or
+          about 970 rpm on a 2-cylinder).
+
+-------------------------------------------------------------------------------------
+[мотоцикл / motorcycle]  engine_moto.ogg (5.64 s, 54.3 KB)  engine_moto.mp3 (5.67 s incl. padding, 68.1 KB)
+Title:    Victory Motorcyle Idle.wav  [sic]
+Author:   reg7783
+Source:   https://freesound.org/people/reg7783/sounds/632631/
+          (Freesound needs a login for the original WAV, so the public HQ MP3 preview was used:
+          https://cdn.freesound.org/previews/632/632631_2394357-hq.mp3)
+License:  Creative Commons 0 (CC0 1.0) — https://creativecommons.org/publicdomain/zero/1.0/
+          (shown on the Freesound page)
+Original: 1:55 stereo recording of a 2014 Victory Vision (V-twin) idling in a garage; the idle is steady
+          from about 5 s to 110 s.
+Edits:    downmixed to mono; high-pass filtered at 40 Hz; cut about 30.14–35.78 s of the steady idle;
+          loop join on level/slope-matched points with a 0.25 s equal-power crossfade; light peak limiting;
+          normalized to about -16 LUFS (measured -16.0 LUFS ogg); encoded to OGG Vorbis and MP3.
+Character: steady V-twin motorcycle idle with the typical uneven "potato-potato" pulse. It is an idle, not a
+          high-rev recording; raise playbackRate for revs. Base pitch: firing-cycle pulse about 8.9 Hz
+          (about 530 rpm if that is the 4-stroke cycle rate), with a low tone near 41–45 Hz.
+
+-------------------------------------------------------------------------------------
+Processing for all files: ffmpeg (decode, mono downmix, filters, encode) plus a small Python script
+(loop-point search, equal-power crossfade, loudness normalization). No JS files were changed.

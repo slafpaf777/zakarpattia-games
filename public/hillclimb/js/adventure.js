@@ -6,17 +6,23 @@
   const DT = HC.DT;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   // ---- on-foot tuning ----
-  const RUN = 6.4, ACC_G = 38, ACC_A = 24, DEC_G = 34, DEC_ICE = 9, GRAV = 32, JUMP_V = 12.6, FALL_MAX = 20, CUT = 0.45, COYOTE = 0.1, BUFFER = 0.13;
+  const RUN = 6.4, ACC_G = 38, ACC_A = 24, DEC_G = 34, DEC_ICE = 9, CUT_DUMMY = 0;
+  let GRAV = 32, JUMP_V = 12.6, FALL_MAX = 20; const CUT = 0.45, COYOTE = 0.1, BUFFER = 0.13;
   const SMALL = { w: 0.62, h: 1.45 }, BIG = { w: 0.72, h: 1.8 };
-  const WARN = 0.9; // molfar lightning telegraph
+  const WARN = 1.3; // molfar lightning / meteor telegraph (was 0.9)
+  const BOSS_DUR = 13; // arena fight length (was 16)
+  // gate arrival: coast, then soft ramped braking (m/s², m/s³)
+  const ARRIVE_COAST = 1.0, ARRIVE_DEC = 3.0, ARRIVE_DEC_MAX = 3.5, ARRIVE_JERK = 4;
+  // distance before the stop point where the arrival cutscene starts: 1 s coast + braking distance + margin (≥ 35 m)
+  HC.arriveDist = (vx) => { const v = Math.max(0, vx); return Math.max(35, v * ARRIVE_COAST + v * v / (2 * ARRIVE_DEC) + 8 + v * 0.4); };
 
   HC.ADV = {
-    boss: { polonyna: 'molfar', village: 'tck', winter: 'avalanche', quarry: 'excavator' },
-    bossName: { molfar: 'Мольфар', tck: 'Бус ТЦК', avalanche: 'Лавина', excavator: 'Скажений екскаватор' },
-    bossWin: { molfar: 'Мольфар відступив!', tck: 'Бус ТЦК застряг у багнюці!', avalanche: 'Утік від лавини!', excavator: 'Екскаватор зламався!' },
-    enemy: { polonyna: 'ram', village: 'goose', winter: 'snowman', quarry: 'beetle' },
-    stop: { polonyna: 'Міст розвалився — далі пішки!', village: 'Шлагбаум! Ґазда йде пішки', winter: 'Дорогу замело — далі пішки!', quarry: 'Вибухові роботи — далі пішки!' },
-    REWARD: 500,
+    boss: { polonyna: 'molfar', village: 'tck', winter: 'avalanche', quarry: 'excavator', moon: 'meteor' },
+    bossName: { meteor: 'Метеоритний дощ', molfar: 'Мольфар', tck: 'Бус ТЦК', avalanche: 'Лавина', excavator: 'Скажений екскаватор' },
+    bossWin: { meteor: 'Метеорити вщухли!', molfar: 'Мольфар відступив!', tck: 'Бус ТЦК застряг у багнюці!', avalanche: 'Утік від лавини!', excavator: 'Екскаватор зламався!' },
+    enemy: { polonyna: 'ram', village: 'goose', winter: 'snowman', quarry: 'beetle', moon: 'beetle' },
+    stop: { polonyna: 'Міст розвалився — далі пішки!', village: 'Шлагбаум! Ґазда йде пішки', winter: 'Дорогу замело — далі пішки!', quarry: 'Вибухові роботи — далі пішки!', moon: 'Кратер на дорозі — далі пішки!' },
+    REWARD: 500, WARN: 1.3,
   };
 
   const ov = (a, b) => a.x - a.w / 2 < b.x + b.w - 1e-6 && a.x + a.w / 2 > b.x + 1e-6 && a.y < b.y + b.h - 1e-6 && a.y + a.h > b.y + 1e-6;
@@ -38,7 +44,7 @@
     const coinArc = (x0, y0, n, dx, hh) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; L.coins.push({ x: x0 + i * dx, y: y0 + Math.sin(t * Math.PI) * hh, v: 5 }); } };
     const cp = () => L.cps.push({ x: x + 1.4, y: gy });
     const ekind = HC.ADV.enemy[map.id];
-    const enemy = (x0, x1, y) => L.enemies.push({ kind: ekind, x: (x0 + x1) / 2, y, x0, x1, dir: R() < 0.5 ? -1 : 1, v: ekind === 'goose' ? 1.9 : ekind === 'snowman' ? 1.1 : 1.4, w: 0.85, h: ekind === 'beetle' ? 0.6 : 0.85, alive: true, sq: 0, ph: R() * 6 });
+    const enemy = (x0, x1, y) => L.enemies.push({ kind: ekind, x: (x0 + x1) / 2, y, x0, x1, dir: R() < 0.5 ? -1 : 1, v: ekind === 'goose' ? 1.9 : ekind === 'snowman' ? 1.1 : 1.4, w: 0.68, h: ekind === 'beetle' ? 0.48 : 0.68, alive: true, sq: 0, ph: R() * 6, mode: 'patrol', mt: 0 });
     const descend = (hgt) => { const n = Math.max(1, Math.round(hgt / 1.05)); for (let i = 0; i < n; i++) { gy -= hgt / n; ground(1.7); } };
     const P = {
       start() { ground(14); cp(); ground(13); L.car = { x: 3.2, y: gy }; L.signs.push({ x: 10.5, y: gy, text: 'Пішки →' }); coinRow(7, gy + 0.9, 3, 1.1); },
@@ -50,7 +56,7 @@
       },
       enemies() {
         cp(); const x0 = x; ground(17);
-        enemy(x0 + 3, x0 + 7.4, gy); enemy(x0 + 11.2, x0 + 16, gy);
+        enemy(x0 + 5.6, x0 + 8.4, gy); enemy(x0 + 11.6, x0 + 16, gy);
         L.hazards.push({ x: x0 + 9.2, y: gy, w: 0.62, h: 0.6, alive: true });
         coinArc(x0 + 7.9, gy + 2.1, 4, 0.9, 1.0);
         L.hints.push({ x: x0 + 1.5, key: 'stomp', text: 'Стрибай ворогам на голову!' });
@@ -90,7 +96,8 @@
       arena(kind) {
         cp(); const x0 = x; ground(33);
         L.plats.push({ x: x0 + 7, y: gy + 2.4, w: 3 }, { x: x0 + 14.8, y: gy + 3.5, w: 3 }, { x: x0 + 22.5, y: gy + 2.4, w: 3 });
-        L.arena = { x0, x1: x0 + 33, gy, kind, state: 'idle', t: 0, dur: 16, strikes: [], boulders: [], next: 1.2, wind: 0 };
+        L.arena = { x0, x1: x0 + 33, gy, kind, state: 'idle', t: 0, dur: BOSS_DUR, strikes: [], boulders: [], next: 1.6, wind: 0, cyc: 0 };
+        L.items.push({ type: 'porcini', x: x0 + 1.6, y: gy, w: 0.7, h: 0.7, vx: 0, vy: 0, emerge: 1, alive: true, still: true }); // guaranteed mushroom before the boss
         L.barrier = { x: x0 + 32.4, y: gy, w: 0.6, h: 9, kind: 'barrier', on: true, fade: 1 };
         L.solids.push(L.barrier);
       },
@@ -105,8 +112,8 @@
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
       pool.slice(0, 5).forEach(k => P[k]());
     }
-    if (bk === 'avalanche') L.aval = { trigger: L.cps[2].x + 2, on: false, done: false, x: 0, t: 0 };
-    if (bk === 'molfar' || bk === 'excavator') P.arena(bk);
+    if (bk === 'avalanche') { L.aval = { trigger: L.cps[2].x + 2, on: false, done: false, x: 0, t: 0 }; L.items.push({ type: 'porcini', x: L.cps[2].x + 0.6, y: L.cps[2].y, w: 0.7, h: 0.7, vx: 0, vy: 0, emerge: 1, alive: true, still: true }); }
+    if (bk === 'molfar' || bk === 'excavator' || bk === 'meteor') P.arena(bk);
     P.end();
     L.len = x;
     // background decor along wide ground blocks
@@ -157,25 +164,42 @@
         this.segT += dt;
         if (this.bossKind === 'tck') this.stepVan(dt, p, v);
         if (!this.gate && this.segT >= this.segLen && !(this.van && this.van.on)) this.placeGate(p.x, v.x);
-        if (this.gate && p.x > this.gate.x - 17) {
-          this.phase = 'arrive'; this.arriveT = 0; this.stillT = 0; G.ctrlOverride = { gas: false, brake: false, hold: true };
+        if (this.gate && p.x > this.gate.x - 3.4 - HC.arriveDist(v.x)) {
+          // coast first (no motor, no brake), then a soft ramped deceleration — never locked wheels (they flipped the car)
+          this.phase = 'arrive'; this.arriveT = 0; this.stillT = 0; this.decel = 0; G.noCrash = true;
+          G.ctrlOverride = { gas: false, brake: false };
           this.float(HC.ADV.stop[G.map.id], '#ffd0a0');
         }
       } else if (this.phase === 'arrive') {
         this.arriveT += dt;
-        const stopX = this.gate.x - 3.4, rem = stopX - p.x, want = Math.sqrt(2 * 7 * Math.max(0, rem));
-        if (v.x > want) { // gentle forced braking so the car always stops before the gate
-          const nv = lerp(v.x, want, 0.2); ch.setLinearVelocity(planck.Vec2(nv, v.y));
-          for (const w of G.ph.wheels) { const wv = w.b.getLinearVelocity(); w.b.setLinearVelocity(planck.Vec2(nv, wv.y)); w.b.setAngularVelocity(-nv / w.r); }
-        }
+        const T = G.terrain, stopX = this.gate.x - 3.4, rem = stopX - p.x;
+        const grounded = G.ph.wheels.every(w => w.ground), steep = Math.abs(T.slope(p.x)) > 0.35;
+        const ang = ch.getAngle(), rel = ang - Math.atan(T.slope(p.x));
+        if (this.arriveT > ARRIVE_COAST && grounded && !steep && v.x > 0.05) {
+          // target speed profile for a stop at stopX with ARRIVE_DEC, decel ramps up smoothly (no step)
+          const want = Math.sqrt(2 * ARRIVE_DEC * Math.max(0, rem));
+          const need = rem > 0.3 ? clamp((v.x * v.x - want * want) / (2 * rem) + 0.4, 0, ARRIVE_DEC_MAX) : ARRIVE_DEC_MAX;
+          this.decel = Math.min(need, this.decel + ARRIVE_JERK * dt);
+          if (v.x > want || rem < 0.3) {
+            const nv = Math.max(0, v.x - this.decel * dt);
+            ch.setLinearVelocity(planck.Vec2(nv, v.y));
+            for (const w of G.ph.wheels) { const wv = w.b.getLinearVelocity(); w.b.setLinearVelocity(planck.Vec2(wv.x - (v.x - nv), wv.y)); w.b.setAngularVelocity(-(wv.x - (v.x - nv)) / w.r); }
+          }
+        } else this.decel = Math.max(0, this.decel - ARRIVE_JERK * dt);
+        // anti nose-over: clamp pitch rate and tilt relative to the ground
+        let av = ch.getAngularVelocity(); av = clamp(av, -1.2, 1.2);
+        if ((rel < -0.4 && av < 0) || (rel > 0.5 && av > 0)) av *= 0.3;
+        ch.setAngularVelocity(av);
+        // parking brake only once practically stopped
+        if (Math.abs(v.x) < 0.6 && grounded) G.ctrlOverride.hold = true;
         if (Math.abs(v.x) < 0.5 && Math.abs(v.y) < 0.8) this.stillT += dt; else this.stillT = 0;
-        if (this.stillT > 0.35 || this.arriveT > 5) this.exitCar();
+        if (this.stillT > 0.35 || this.arriveT > 15) this.exitCar();
       } else if (this.phase === 'exit' || this.phase === 'board') this.stepWalker(dt);
       if (this.van) this.stepVanFx(dt);
     }
     placeGate(cx, vx) {
       const T = this.G.terrain; let best = null;
-      for (let x = Math.ceil(cx + Math.max(36, vx * 2.6)); x < cx + 160; x += 1) {
+      for (let x = Math.ceil(cx + HC.arriveDist(vx) + 12); x < cx + HC.arriveDist(vx) + 200; x += 1) {
         let mx = 0; for (let k = -9; k <= 5; k += 1) mx = Math.max(mx, Math.abs(T.slope(x + k)));
         if (mx < 0.24) { best = x; break; }
         if (best === null || mx < best.m) best = { x, m: mx };
@@ -185,7 +209,7 @@
     }
     exitCar() {
       const G = this.G, c = G.car, v = G.vdef;
-      this.phase = 'exit'; c.empty = true; G.audio.engineStop(); G.audio.door();
+      this.phase = 'exit'; c.empty = true; G.ctrlOverride = { gas: false, brake: false, hold: true }; G.audio.engineStop(); G.audio.door();
       const ca = Math.cos(c.a), sa = Math.sin(c.a), hx = c.x + v.head.x * ca - (v.head.y - 0.9) * sa;
       this.walker = { x: hx, y: G.terrain.hs(hx), vy: 3.5, air: true, dir: 1, ph: 0, t: 0, target: this.gate.x - 0.6 };
     }
@@ -211,7 +235,7 @@
       }
     }
     resumeDrive() {
-      const G = this.G; this.walker = null; G.car.empty = false; G.ctrlOverride = null;
+      const G = this.G; this.walker = null; G.car.empty = false; G.ctrlOverride = null; G.noCrash = false;
       this.phase = 'drive'; this.segT = 0; this.segLen = 25 + Math.random() * 4; this.gate.open = 1; this.gate = null;
       this.seg++; this.vanDone = false; this.van = null;
       G.audio.engineStart(G.vdef.id); G.audio.door();
@@ -223,7 +247,7 @@
       const G = this.G, T = G.terrain;
       if (!this.van && !this.vanDone && this.segT > 4) {
         this.van = { on: true, x: p.x - 24, v: Math.max(7, v.x), t: 0, papers: [], next: 2.5, y: T.hs(p.x - 24) + 0.95, a: 0, wa: 0, avg: Math.max(6, v.x), gap: 20 };
-        this.float('БОС: Бус ТЦК! Тікай 18 секунд!', '#ff8a6a'); G.audio.boss(); G.audio.siren(true);
+        this.float('БОС: Бус ТЦК! Тікай 14 секунд!', '#ff8a6a'); G.audio.boss(); G.audio.siren(true);
       }
       const V = this.van; if (!V || !V.on) return;
       V.t += dt; V.avg = lerp(V.avg, Math.max(0, v.x), 1 - Math.exp(-dt / 2.5));
@@ -233,8 +257,13 @@
       V.x += V.v * dt;
       V.next -= dt;
       if (V.next <= 0 && V.gap < 16) { V.next = 1.9 + Math.random() * 0.8; V.papers.push({ x: V.x + 0.6, y: V.y + 1.3, vx: V.v + 5 + Math.random() * 3, vy: 5.5 + Math.random() * 2, a: 0, life: 3, ground: false }); G.audio.whoosh(); }
-      if (V.gap < 0.25) { G.dead = true; G.deadKind = 'caught'; G.deadReason = 'Бус ТЦК тебе наздогнав!'; G.audio.siren(false); G.audio.crash(); G.cam.shake = 0.5; V.on = false; V.caught = true; return; }
-      if (V.t >= 18) { V.on = false; V.stuck = true; this.vanDone = true; G.audio.siren(false); this.bosses++; this.reward(HC.ADV.REWARD - 100, HC.ADV.bossWin.tck); }
+      V.inv = Math.max(0, (V.inv || 0) - dt);
+      if (V.gap < 0.25 && V.inv <= 0) { // caught: costs a heart, the van falls back; only the last heart ends the run
+        this.hearts--; G.audio.hurt(); G.cam.shake = 0.4;
+        if (this.hearts <= 0) { this.hearts = 0; G.dead = true; G.deadKind = 'caught'; G.deadReason = 'Бус ТЦК тебе наздогнав!'; G.audio.siren(false); G.audio.crash(); G.cam.shake = 0.5; V.on = false; V.caught = true; return; }
+        V.x -= 14; V.inv = 2; V.t = Math.max(0, V.t - 2); this.float('Повістка вручена! −1 ❤  Залишилось: ' + this.hearts, '#ff8a6a');
+      }
+      if (V.t >= 14.5) { V.on = false; V.stuck = true; this.vanDone = true; G.audio.siren(false); this.bosses++; this.reward(HC.ADV.REWARD - 100, HC.ADV.bossWin.tck); }
     }
     stepVanFx(dt) { // van visuals + papers (also after the chase ends)
       const V = this.van, G = this.G, T = G.terrain;
@@ -260,6 +289,7 @@
       const G = this.G;
       this.driveCam = Object.assign({}, G.cam);
       const L = buildLevel(G.map, this.seg);
+      const lowG = G.map.moon; GRAV = lowG ? 32 * 0.5 : 32; JUMP_V = lowG ? 12.6 * 0.8 : 12.6; FALL_MAX = lowG ? 13 : 20; // floaty Moon jumps
       const h = { x: L.car.x + 1.2, y: L.car.y, vx: 0, vy: 0, w: SMALL.w, h: SMALL.h, big: false, face: 1, st: 'normal', ground: true, on: null, coy: 0, buf: 0, inv: 0, star: 0, grabCD: 0, ph: 0, cph: 0, jumping: false, hitWall: 0, grow: 0, tHang: 0, lastGY: L.car.y };
       this.F = { L, hero: h, t: 0, cp: L.cps[0], jPrev: false, done: false, doneT: 0, grabs: 0, stomps: 0, jumps: 0, items: 0, respawnT: 0 };
       this.phase = 'foot'; G.parts.length = 0;
@@ -273,7 +303,8 @@
       G.cam = this.driveCam || G.cam; this.segsDone++;
       G.fuel = 1; G.outT = 0;
       const gx = this.gate.x;
-      this.walker = { x: gx - 0.4, y: G.terrain.hs(gx - 0.4), vy: 0, air: false, dir: -1, ph: 0, t: 0, target: G.car.x + G.vdef.head.x + 0.2 };
+      const tx = G.car.x + G.vdef.head.x + 0.2, wx = Math.min(gx - 0.4, tx + 5); // after the fade the hero appears a few steps from the car (the car can stop well short of the gate)
+      this.walker = { x: wx, y: G.terrain.hs(wx), vy: 0, air: false, dir: -1, ph: 0, t: 0, target: tx };
       this.float('Шлагбаум відкрито! Повний бак!', '#b6ff7a');
       G.audio.lever();
     }
@@ -316,6 +347,27 @@
       if (h.big) { this.setBig(false); h.inv = 1.8; G.audio.shrink(); G.cam.shake = 0.2; this.wfloat('Ой!', h.x, h.y + 2, '#ff8a6a'); return; }
       this.loseLife('Ґазда більше не може йти…');
     }
+    knock(e) { // side contact with a regular enemy: knockback + short invulnerability; a heart only if small
+      const F = this.F, h = F.hero, G = this.G;
+      if (h.inv > 0 || h.star > 0 || G.dead || h.st === 'dead') return;
+      const d = h.x >= e.x ? 1 : -1;
+      h.st = 'normal'; h.vx = 6 * d; h.vy = 6; h.ground = false; h.jumping = false; h.knockT = 0.35; h.inv = 1.5; G.cam.shake = 0.22;
+      if (e.mode === 'charge') { e.mode = 'rest'; e.mt = 0.9; }
+      if (h.big) { this.setBig(false); h.inv = 1.5; G.audio.shrink(); this.wfloat('Ой!', h.x, h.y + 2, '#ff8a6a'); return; }
+      this.hearts--; G.audio.hurt();
+      if (this.hearts <= 0) { this.hearts = 0; h.st = 'dead'; h.vy = 11; h.vx = 0; G.dead = true; G.deadKind = 'foot'; G.deadReason = 'Ґазда більше не може йти…'; G.deadT = 0; return; }
+      this.float('−1 ❤  Залишилось: ' + this.hearts, '#ff8a6a');
+    }
+    bossHit(fromX) { // boss damage: one heart (or shrink), knockback, 2 s blinking invulnerability; no checkpoint respawn mid-fight
+      const F = this.F, h = F.hero, G = this.G;
+      if (h.inv > 0 || h.star > 0 || G.dead || h.st === 'dead') return;
+      const d = h.x >= fromX ? 1 : -1;
+      h.st = 'normal'; h.vx = 6 * d; h.vy = 7; h.ground = false; h.jumping = false; h.knockT = 0.35; h.inv = 2; G.cam.shake = 0.3; F.bossHits = (F.bossHits || 0) + 1;
+      if (h.big) { this.setBig(false); h.inv = 2; G.audio.shrink(); this.wfloat('Ой!', h.x, h.y + 2, '#ff8a6a'); return; }
+      this.hearts--; G.audio.hurt();
+      if (this.hearts <= 0) { this.hearts = 0; h.st = 'dead'; h.vy = 11; h.vx = 0; G.dead = true; G.deadKind = 'foot'; G.deadReason = 'Бос переміг Ґазду…'; G.deadT = 0; return; }
+      this.float('−1 ❤  Залишилось: ' + this.hearts, '#ff8a6a');
+    }
     loseLife(msg) {
       const F = this.F, h = F.hero, G = this.G;
       this.hearts--; G.audio.hurt(); G.cam.shake = 0.35;
@@ -325,7 +377,12 @@
     }
     respawn() {
       const F = this.F, h = F.hero;
-      h.x = F.cp.x; h.y = F.cp.y + 0.02; h.vx = h.vy = 0; h.st = 'normal'; h.inv = 2.2; h.big = false; h.w = SMALL.w; h.h = SMALL.h; h.lastGY = F.cp.y;
+      for (const e of F.L.enemies) { // keep the respawn point clear (≥ 4 m) of enemies
+        if (!e.alive || Math.abs(e.x - F.cp.x) >= 4 || Math.abs(e.y - F.cp.y) > 3) continue;
+        const far = Math.abs(e.x0 - F.cp.x) > Math.abs(e.x1 - F.cp.x) ? e.x0 : e.x1; e.x = far; e.dir = far > F.cp.x ? 1 : -1; e.mode = 'patrol';
+        if (Math.abs(e.x - F.cp.x) < 4) { e.x0 = Math.max(e.x0, F.cp.x + 4); if (e.x0 > e.x1) e.x1 = e.x0; e.x = e.x0; }
+      }
+      h.x = F.cp.x; h.y = F.cp.y + 0.02; h.vx = h.vy = 0; h.st = 'normal'; h.inv = 3; h.knockT = 0; h.big = false; h.w = SMALL.w; h.h = SMALL.h; h.lastGY = F.cp.y;
       if (F.L.aval && F.L.aval.on) F.L.aval.x = Math.min(F.L.aval.x, h.x - 14);
       this.footCamera(1, true);
     }
@@ -367,14 +424,15 @@
       const jp = jumpIn && !F.jPrev; F.jPrev = jumpIn;
       if (jp) h.buf = BUFFER; else h.buf -= dt;
       h.inv -= dt; h.star -= dt; h.coy -= dt; h.grabCD -= dt; h.grow = Math.max(0, h.grow - dt);
-      const dir = (right ? 1 : 0) - (left ? 1 : 0);
+      h.knockT = Math.max(0, (h.knockT || 0) - dt);
+      const dir = h.knockT > 0 ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
       const prevY = h.y;
       if (h.st === 'normal') {
         if (h.on && h.on.mv) { h.x += h.on.dx; h.y += h.on.dy; }
         if (dir) h.face = dir;
         const ice = !!L.map.snow, acc = h.ground ? ACC_G : ACC_A, dec = h.ground ? (ice ? DEC_ICE : DEC_G) : 5;
         if (dir) { h.vx += dir * acc * dt * (h.vx * dir < 0 ? 1.7 : 1); h.vx = clamp(h.vx, -RUN, RUN); }
-        else { const d = dec * dt; h.vx = Math.abs(h.vx) <= d ? 0 : h.vx - Math.sign(h.vx) * d; }
+        else if (!(h.knockT > 0)) { const d = dec * dt; h.vx = Math.abs(h.vx) <= d ? 0 : h.vx - Math.sign(h.vx) * d; }
         // ladders
         if (lad && ((up && h.y < lad.y + lad.h - 0.05) || (down && h.ground && Math.abs(h.y - (lad.y + lad.h)) < 0.1))) {
           h.st = 'climb'; h.lad = lad; h.vx = 0; h.vy = 0; if (down) h.y -= 0.06; h.buf = 0;
@@ -435,7 +493,7 @@
         if (!ovC(hb, e)) continue;
         if (h.star > 0) { this.killEnemy(e, true); continue; }
         if (h.vy < 0 && prevY >= e.y + e.h * 0.45) { this.killEnemy(e); h.vy = jumpIn ? 14 : 10; h.jumping = jumpIn; h.y = e.y + e.h; F.stomps++; continue; }
-        this.hurt();
+        this.knock(e);
       }
       for (const z of L.hazards) {
         if (!z.alive || h.st === 'dead' || !ovC(hb, z)) continue;
@@ -479,8 +537,21 @@
       this.wfloat('+10', e.x, e.y + 1.4, '#fff3b0'); this.G.burst(e.x, e.y + 0.5, 8, '#ffffff', 'spark', 0.1);
     }
     stepEnemies(dt) {
-      for (const e of this.F.L.enemies) {
+      const F = this.F, h = F.hero;
+      for (const e of F.L.enemies) {
         if (!e.alive) { e.sq += dt; continue; }
+        if (e.kind === 'ram') { // patrol → sees the hero → paws the ground 0.7 s ("!" + snort) → straight charge → rests
+          e.mt -= dt;
+          if (e.mode === 'patrol') {
+            const dx = h.x - e.x;
+            if (h.st !== 'dead' && h.inv <= 0 && Math.abs(dx) < 6 && Math.abs(h.y - e.y) < 1.2 && Math.sign(dx) === e.dir && e.mt <= 0) { e.mode = 'paw'; e.mt = 0.7; this.G.audio.snort(); }
+          } else if (e.mode === 'paw') { e.ph += dt * 9; if (e.mt <= 0) e.mode = 'charge'; continue; }
+          else if (e.mode === 'charge') {
+            e.x += e.dir * 5.2 * dt; e.ph += dt * 26;
+            if (e.x <= e.x0 || e.x >= e.x1) { e.x = clamp(e.x, e.x0, e.x1); e.mode = 'rest'; e.mt = 0.9; }
+            continue;
+          } else if (e.mode === 'rest') { if (e.mt <= 0) { e.mode = 'patrol'; e.dir = -e.dir; e.mt = 0.6; } continue; }
+        }
         e.x += e.dir * e.v * dt; e.ph += dt * e.v * 5;
         if (e.x < e.x0) { e.x = e.x0; e.dir = 1; } if (e.x > e.x1) { e.x = e.x1; e.dir = -1; }
       }
@@ -491,6 +562,7 @@
         if (it.type === 'popcoin') { it.t += dt; it.vy -= 30 * dt; it.y += it.vy * dt; if (it.t > 0.55) it.dead = true; continue; }
         if (!it.alive) continue;
         if (it.emerge < 1) { it.emerge = Math.min(1, it.emerge + dt / 0.6); it.y = it.crateTop - it.h + it.emerge * it.h + 0.01; if (it.emerge >= 1) it.vx = it.type === 'banosh' ? 2.6 : 2.0; continue; }
+        if (it.still) { if (ovC(hb, it)) this.pickItem(it); continue; }
         it.vy = Math.max(-16, it.vy - GRAV * 0.8 * dt);
         const py = it.y; const vx0 = it.vx;
         this.moveX(it, it.vx * dt, sol); if (it.hitWall) it.vx = -vx0;
@@ -509,12 +581,12 @@
       if (A.state === 'idle' && h.x > A.x0 + 3 && h.st !== 'dead') {
         A.state = 'fight'; A.t = 0; G.audio.boss(); G.cam.shake = 0.3;
         this.float('БОС: ' + HC.ADV.bossName[A.kind] + '! Протримайся ' + A.dur + ' с', '#ff8a6a');
-        if (A.kind === 'molfar') A.m = { x: A.x0 + 24, y: A.gy + 6.4, charge: 0 };
+        if (A.kind === 'molfar' || A.kind === 'meteor') A.m = { x: A.x0 + 24, y: A.gy + 6.4, charge: 0 };
         if (A.kind === 'excavator') A.ex = { x: A.x1 + 3.2, y: A.gy + 1.6, arm: 0 };
       }
       if (A.state === 'fight') {
         A.t += dt;
-        if (A.kind === 'molfar') this.stepMolfar(dt, A, h); else this.stepExcavator(dt, A, h);
+        if (A.kind === 'molfar' || A.kind === 'meteor') this.stepMolfar(dt, A, h); else this.stepExcavator(dt, A, h);
         if (A.t >= A.dur) {
           A.state = 'done'; F.L.barrier.on = false; this.bosses++;
           A.strikes.length = 0; this.reward(HC.ADV.REWARD, HC.ADV.bossWin[A.kind]); G.cam.shake = 0.25;
@@ -533,30 +605,32 @@
       const mx = clamp(h.x + 3 * Math.sin(A.t * 0.7), A.x0 + 3, A.x1 - 3);
       m.x = lerp(m.x, mx, 1 - Math.exp(-dt * 1.3)); m.y = A.gy + 6.4 + Math.sin(A.t * 2) * 0.25;
       A.next -= dt; m.charge = Math.max(0, m.charge - dt);
-      if (A.next <= 0 && A.t < A.dur - 0.8) {
-        const late = A.t > 8; A.next = late ? 1.05 : 1.45; m.charge = 0.5;
-        A.strikes.push({ x: clamp(h.x + h.vx * 0.35, A.x0 + 1, A.x1 - 1.5), t: 0, seed: Math.random() * 1000 });
-        if (late && Math.random() < 0.6) A.strikes.push({ x: A.x0 + 2 + Math.random() * (A.x1 - A.x0 - 4), t: 0, seed: Math.random() * 1000 });
+      if (A.next <= 0 && A.t < A.dur - WARN) {
+        // fair: aim at where the hero IS (tiny lead), long telegraph, and an extra strike at most every other cycle, ≥ 3 m away
+        const late = A.t > A.dur * 0.5; A.next = late ? 1.4 : 1.9; m.charge = WARN; A.cyc++;
+        const mx0 = clamp(h.x + clamp(h.vx * 0.15, -0.15, 0.15), A.x0 + 1, A.x1 - 1.5);
+        A.strikes.push({ x: mx0, t: 0, seed: Math.random() * 1000 });
+        if (late && A.cyc % 2 === 0) { let ex = null; for (let k = 0; k < 8 && ex === null; k++) { const c = A.x0 + 2 + Math.random() * (A.x1 - A.x0 - 4); if (Math.abs(c - mx0) >= 3) ex = c; } if (ex !== null) A.strikes.push({ x: ex, t: 0, seed: Math.random() * 1000 }); }
         G.audio.charge();
       }
       for (const s of A.strikes) {
         s.t += dt;
-        if (s.t >= WARN && !s.fired) { s.fired = true; G.audio.thunder(); G.cam.shake = Math.max(G.cam.shake, 0.22); G.burst(s.x, A.gy + 0.1, 12, '#fff6a0', 'spark', 0.14); }
-        if (s.fired && s.t < WARN + 0.22 && Math.abs(h.x - s.x) < 0.8 && h.st !== 'dead') this.hurt();
+        if (s.t >= WARN && !s.fired) { s.fired = true; G.audio.thunder(); G.cam.shake = Math.max(G.cam.shake, 0.22); G.burst(s.x, A.gy + 0.1, 12, A.kind === 'meteor' ? '#ffb060' : '#fff6a0', 'spark', 0.14); }
+        if (s.fired && s.t < WARN + 0.22 && Math.abs(h.x - s.x) < 0.6 && h.st !== 'dead') this.bossHit(s.x);
       }
       A.strikes = A.strikes.filter(s => s.t < WARN + 0.45);
     }
     stepExcavator(dt, A, h) {
       const G = this.G, e = A.ex;
       A.next -= dt;
-      if (A.next <= 0 && A.wind <= 0 && A.t < A.dur - 1) { A.wind = 0.55; }
+      if (A.next <= 0 && A.wind <= 0 && A.t < A.dur - 1) { A.wind = 0.9; }
       if (A.wind > 0) {
-        A.wind -= dt; e.arm = 1 - A.wind / 0.55;
+        A.wind -= dt; e.arm = 1 - A.wind / 0.9;
         if (A.wind <= 0) {
-          const late = A.t > 8, big = late && Math.random() < 0.45;
-          A.next = late ? 1.25 : 1.75; e.arm = 0;
+          const late = A.t > A.dur * 0.5, big = late && Math.random() < 0.35;
+          A.next = late ? 1.6 : 2.1; e.arm = 0;
           const r = big ? 0.7 : 0.5 + Math.random() * 0.12;
-          A.boulders.push({ x: A.x1 - 0.6, y: A.gy + 4.6, vx: -(3.8 + Math.random() * 3.4), vy: big ? 7.5 : 3 + Math.random() * 3, r, rot: 0, bounce: big ? 0.62 : 0.4 });
+          A.boulders.push({ x: A.x1 - 0.6, y: A.gy + 4.6, vx: -(3.8 + Math.random() * 3.4) * 0.85, vy: big ? 7.5 : 3 + Math.random() * 3, r, rot: 0, bounce: big ? 0.55 : 0.4 });
           G.audio.whoosh();
         }
       }
@@ -568,10 +642,10 @@
         if (b.y - b.r < A.gy) { b.y = A.gy + b.r; if (b.vy < -2.5) { b.vy = -b.vy * b.bounce; G.audio.thud(Math.min(0.4, b.r * 0.5)); G.cam.shake = Math.max(G.cam.shake, 0.08); this.dust(b.x, A.gy, 4); } else b.vy = 0; }
         if (A.state === 'done' || h.st === 'dead' || b.hit) continue;
         const cx = clamp(b.x, h.x - h.w / 2, h.x + h.w / 2), cy = clamp(b.y, h.y, h.y + h.h);
-        if ((cx - b.x) ** 2 + (cy - b.y) ** 2 < (b.r * 0.9) ** 2) {
+        if ((cx - b.x) ** 2 + (cy - b.y) ** 2 < (b.r * 0.82) ** 2) {
           if (h.star > 0) { b.hit = true; b.fade = 0.01; G.burst(b.x, b.y, 12, '#cdb89a', 'spark', 0.14); G.audio.stomp(); }
           else if (h.vy < 0 && h.y > b.y + b.r * 0.4) { h.vy = 11; h.jumping = false; G.audio.stomp(); }
-          else this.hurt();
+          else this.bossHit(b.x);
         }
       }
       A.boulders = A.boulders.filter(b => b.x > A.x0 - 3 && (b.fade === undefined || b.fade > 0));
@@ -581,10 +655,10 @@
       if (V.done) { V.x -= dt * 2; return; }
       if (!V.on && h.x > V.trigger) { V.on = true; V.t = 0; V.x = h.x - 18; this.float('ЛАВИНА! Тікай до важеля!', '#bfe8ff'); G.audio.boss(); G.audio.rumble(true); G.cam.shake = 0.4; }
       if (!V.on) return;
-      V.t += dt; const v = Math.min(6.0, 3.8 + V.t * 0.06);
+      V.t += dt; const v = Math.min(5.2, 3.8 + V.t * 0.04);
       V.x += v * dt; V.x = Math.max(V.x, h.x - 16);
       if (h.st !== 'dead' && h.x - h.w / 2 < V.x + 0.3) {
-        this.hurt(); V.x = h.x - 9; if (h.st !== 'dead') { h.vx = 5; h.vy = 7; h.st = 'normal'; }
+        if (h.inv <= 0 && h.star <= 0) { this.bossHit(V.x - 5); V.x = h.x - 9; }
       }
       G.audio.rumbleLevel(clamp(1 - (h.x - V.x) / 22, 0.15, 1));
       if (Math.random() < 0.6) G.parts.push({ type: 'smoke', x: V.x + Math.random() * 0.8, y: Math.random() * 6, vx: v * 0.8, vy: Math.random(), life: 0.8, max: 0.8, size: 0.35, col: '#ffffff', g: 0 });
@@ -592,13 +666,15 @@
 
     footCamera(dtr, snap) {
       const G = this.G, F = this.F, R = G.R, h = F.hero, cam = G.cam;
-      cam.viewH = 7.8; const s = Math.min(R.H, R.W * 0.62) / cam.viewH, halfW = R.W / 2 / s;
+      const ar = F.L.arena, sky = ar && ar.state === 'fight' && (ar.kind === 'molfar' || ar.kind === 'meteor') && h.x > ar.x0 - 2 && h.x < ar.x1 + 2;
+      F.camUp = lerp(F.camUp || 0, sky ? 2.2 : 0, snap ? 1 : 1 - Math.exp(-dtr * 2)); // sky boss fight: lift + zoom out so the cloud stays in view
+      cam.viewH = 7.8 + 3.8 * (F.camUp / 2.2); const s = Math.min(R.H, R.W * 0.62) / cam.viewH, halfW = R.W / 2 / s;
       const lt = h.face * 1.6 + h.vx * 0.15; F.lookX = snap ? lt : lerp(F.lookX || 0, lt, 1 - Math.exp(-dtr * 2.5)); if (Math.abs(F.lookX - lt) < 0.004) F.lookX = lt;
       let tx = h.x + F.lookX;
       tx = clamp(tx, -12 + halfW, F.L.len - halfW);
       let gy = h.lastGY; if (h.y > gy + 2.6) gy = h.y - 2.6; if (h.y < gy) gy = h.y;
       if (h.st === 'dead') gy = cam.y - cam.viewH * 0.13;
-      const ty = Math.max(gy + cam.viewH * 0.13, F.L.deathY + cam.viewH * 0.5 - 1.5);
+      const ty = Math.max(gy + cam.viewH * 0.13 + F.camUp, F.L.deathY + cam.viewH * 0.5 - 1.5);
       const k = snap ? 1 : 1 - Math.exp(-dtr * 6), ky = snap ? 1 : 1 - Math.exp(-dtr * 3.5);
       cam.x = lerp(cam.x, tx, k); cam.y = lerp(cam.y, ty, ky); if (Math.abs(cam.x - tx) < 0.004) cam.x = tx; if (Math.abs(cam.y - ty) < 0.004) cam.y = ty;
       cam.yRel = cam.y - 3;

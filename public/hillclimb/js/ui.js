@@ -66,6 +66,7 @@
   UI.startRun = (mode) => {
     $('menu').classList.add('hidden'); $('sheet').classList.add('hidden');
     UI.mode = mode === 'adv' ? 'adv' : 'classic'; HC.save.mode = UI.mode; HC.persist();
+    if (!HC.mapOpen(HC.map(HC.save.map))) HC.save.map = 'polonyna';
     G.start(HC.save.map, HC.save.veh, UI.mode);
   };
   UI.mode = HC.save.mode === 'adv' ? 'adv' : 'classic';
@@ -101,10 +102,15 @@
     $('sheet-title').textContent = kind === 'map' ? 'Обери карту' : kind === 'veh' ? 'Обери транспорт' : 'Тюнінг: ' + HC.vehicle(HC.save.veh).name;
     UI.kind = kind;
     if (kind === 'map') HC.MAPS.forEach(m => {
-      const el = document.createElement('div'); el.className = 'card' + (HC.save.map === m.id ? ' sel' : '');
-      const b = HC.best(m.id, HC.save.veh);
-      el.innerHTML = `<img src="${UI.mp[m.id] || (UI.mp[m.id] = mapPreview(m))}"><h3>${m.name}</h3><p>${m.desc}</p><p class="best">🏁 Рекорд: ${b ? HC.fmt(b) + ' м' : 'ще нема'}</p>${HC.save.map === m.id ? '<b class="tag">ОБРАНО</b>' : '<b class="tag go">ОБРАТИ</b>'}`;
-      el.onclick = () => { G.audio.click(); HC.save.map = m.id; HC.persist(); G.menu(HC.save.map, HC.save.veh); UI.sheet('map'); UI.refresh(); };
+      const open = HC.mapOpen(m), el = document.createElement('div'); el.className = 'card' + (HC.save.map === m.id ? ' sel' : '') + (open ? '' : ' locked');
+      const b = HC.best(m.id, HC.save.veh), tot = HC.save.total || 0;
+      const lockTxt = open ? '' : `<p class="best">🔓 Або безкоштовно після ${HC.fmt(m.unlockDist)} м загального пробігу (у тебе ${HC.fmt(tot)} м)</p>`;
+      el.innerHTML = `<img src="${UI.mp[m.id] || (UI.mp[m.id] = mapPreview(m))}"><h3>${m.name}</h3><p>${m.desc}</p>${open ? `<p class="best">🏁 Рекорд: ${b ? HC.fmt(b) + ' м' : 'ще нема'}</p>` : lockTxt}${!open ? `<b class="tag buy ${HC.save.coins >= m.price ? '' : 'no'}">${coinIco}${HC.fmt(m.price)}</b>` : HC.save.map === m.id ? '<b class="tag">ОБРАНО</b>' : '<b class="tag go">ОБРАТИ</b>'}`;
+      el.onclick = () => {
+        if (!open) { if (HC.save.coins < m.price) { G.audio.tone(200, 0.15, 'square', 0.1); el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); return; }
+          HC.save.coins -= m.price; (HC.save.maps || (HC.save.maps = {}))[m.id] = true; G.audio.buy(); }
+        else G.audio.click();
+        HC.save.map = m.id; HC.persist(); G.menu(HC.save.map, HC.save.veh); UI.sheet('map'); UI.refresh(); };
       body.appendChild(el);
     });
     if (kind === 'veh') HC.VEHICLES.forEach(v => {

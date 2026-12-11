@@ -6,6 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#5fb4f0">
+<meta name="apple-mobile-web-app-title" content="Hill Climb">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Закарпатський Hill Climb</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -147,12 +153,17 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 <div id="credits" class="modal hidden"><div class="panel"><h2>Автори та ліцензії</h2>
   <div class="credits">
-  <p><b>Гра, графіка, звукові ефекти</b> — оригінальні, зроблені спеціально для «Закарпатського Hill Climb»: усі машини, водій у кресані, пагорби, церкви й хати намальовані кодом; двигун, монети, пальне й удари синтезуються в браузері (WebAudio).</p>
+  <p><b>Гра, графіка, звукові ефекти</b> — оригінальні, зроблені спеціально для «Закарпатського Hill Climb»: усі машини, водій у кресані, пагорби, церкви й хати намальовані кодом; монети, пальне й удари синтезуються в браузері (WebAudio).</p>
+  <p><b>Звуки двигунів</b> (обрізані, зациклені, моно):<br>
+  джип — «engine.ogg» зі «Starter Kit Racing», автор Kenney (<a href="https://github.com/KenneyNL/Starter-Kit-Racing" target="_blank" rel="noopener">kenney.nl</a>), CC0;<br>
+  трактор — «Zetor 6945 Engine Low Rev Loop», автор mickyman5000 (<a href="https://freesound.org/people/mickyman5000/sounds/340700/" target="_blank" rel="noopener">freesound</a>), CC0;<br>
+  мотоцикл — «Victory Motorcycle Idle», автор reg7783 (<a href="https://freesound.org/people/reg7783/sounds/632631/" target="_blank" rel="noopener">freesound</a>), CC0;<br>
+  віз — Wooden wagon sound: Work With Sounds / Museum of Municipal Engineering, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, via <a href="https://commons.wikimedia.org/wiki/File:WWS_Woodenwagon.ogg" target="_blank" rel="noopener">Wikimedia Commons</a> (edited).</p>
   <p><b>Фізика:</b> <a href="https://github.com/piqnt/planck.js" target="_blank" rel="noopener">planck.js</a> 1.5.1 — © Erin Catto, Ali Shakiba, ліцензія MIT.</p>
   <p><b>Музика в заїзді:</b> «Determination — Anime Style Music», автор HydroGene (<a href="https://opengameart.org/content/determination-anime-style-music" target="_blank" rel="noopener">OpenGameArt</a>), CC0.</p>
   <p><b>Музика в меню:</b> «A sailor's chant», автор Thimras (<a href="https://opengameart.org/content/a-sailors-chant" target="_blank" rel="noopener">OpenGameArt</a>), CC0.</p>
-  <p><b>Керування:</b> ГАЗ — права половина екрана, ГАЛЬМО — ліва (у повітрі газ нахиляє назад, гальмо — вперед). На комп’ютері: стрілки ← →, пауза — Esc.</p>
-  <p><b>Пригода:</b> 25–30 с їзди, потім зупинка — Ґазда йде пішки: ◀ ▶ іти, СТРИБОК (довше тримаєш — вище стрибаєш), ▲ ▼ драбина, стрибни до краю стіни — вхопишся й залізеш. Скрині б’ють головою знизу: білий гриб робить Ґазду більшим (зайвий удар), бануш — непереможність. Мухомори отруйні. Боси: Мольфар (Полонина), бус ТЦК (Село, під час їзди), лавина (Зимові Карпати), екскаватор (Кар’єр). На комп’ютері: стрілки/WASD, стрибок — пробіл.</p>
+  <p><b>Керування:</b> ГАЗ — права половина екрана, ГАЛЬМО — ліва (у повітрі газ нахиляє назад, гальмо — вперед). Що довше летиш — то більше монет за політ (зараховуються після приземлення, при аварії згоряють). На комп’ютері: стрілки ← →, пауза — Esc.</p>
+  <p><b>Пригода:</b> 25–30 с їзди, потім зупинка — Ґазда йде пішки: ◀ ▶ іти, СТРИБОК (довше тримаєш — вище стрибаєш), ▲ ▼ драбина, стрибни до краю стіни — вхопишся й залізеш. Скрині б’ють головою знизу: білий гриб робить Ґазду більшим (зайвий удар), бануш — непереможність. Мухомори отруйні. Боси: Мольфар (Полонина), бус ТЦК (Село, під час їзди), лавина (Зимові Карпати), екскаватор (Кар’єр), метеоритний дощ (Карпатський Місяць). На комп’ютері: стрілки/WASD, стрибок — пробіл.</p>
   </div>
   <div class="btns"><button class="btn green" id="credits-close">Гаразд</button></div></div></div>
 

@@ -127,7 +127,14 @@
   function drawEnemy(R, e, t) {
     const sq = e.alive ? 1 : Math.max(0.25, 1 - e.sq * 6), fade = e.alive ? 1 : Math.max(0, 1 - (e.sq - 0.35) * 3);
     if (fade <= 0) return;
-    const g = W(R, e.x, e.y, 1, e.dir < 0); g.scale(1, sq); g.globalAlpha = fade;
+    const paw = e.alive && e.mode === 'paw', chg = e.alive && e.mode === 'charge';
+    const g = W(R, e.x + (paw ? Math.sin(t * 40) * 0.025 : 0), e.y, 1, e.dir < 0); g.scale(1, sq); g.globalAlpha = fade;
+    if (chg) g.rotate(0.12);
+    if (paw) { // charge telegraph: red "!" above the ram
+      g.save(); g.scale(e.dir < 0 ? -1 : 1, 1); const by = -1.25 - Math.abs(Math.sin(t * 10)) * 0.08;
+      g.font = '900 0.62px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 0.12; g.strokeStyle = INK; g.strokeText('!', 0, by); g.fillStyle = '#ff3b2a'; g.fillText('!', 0, by); g.restore();
+      g.fillStyle = 'rgba(230,230,230,0.7)'; circ(g, 0.65 + Math.sin(t * 12) * 0.05, -0.55, 0.06 + Math.abs(Math.sin(t * 8)) * 0.04); g.fill();
+    }
     const ph = e.ph, w = Math.sin(ph);
     if (e.kind === 'ram') {
       for (let i = 0; i < 4; i++) { const lx = -0.28 + i * 0.18, a = Math.sin(ph + i * 1.6) * 0.3; tube(g, [[lx, -0.32], [lx + Math.sin(a) * 0.3, -0.02]], 0.07, '#3a2a22'); }
@@ -272,23 +279,38 @@
     g.beginPath(); g.moveTo(-0.16, -1.69); g.lineTo(-0.03, -1.65); g.moveTo(0.16, -1.69); g.lineTo(0.03, -1.65); g.lineWidth = 0.05; g.strokeStyle = '#eee'; g.stroke();
     g.beginPath(); g.ellipse(0, -1.74, 0.34, 0.06, 0, 0, TAU); fs(g, '#1e1b1a', 0.035); g.beginPath(); g.moveTo(-0.18, -1.74); g.lineTo(-0.15, -1.95); g.lineTo(0.15, -1.95); g.lineTo(0.18, -1.74); g.closePath(); fs(g, '#2a2626', 0.035);
     g.fillStyle = '#c4161c'; g.fillRect(-0.17, -1.82, 0.34, 0.05);
-    const sa = ch ? -0.5 : -0.2; g.save(); g.translate(0.45, -0.8); g.rotate(sa); tube(g, [[0, 0.7], [0, -1.0]], 0.07, '#6a4a2a'); tube(g, [[-0.03, 0.1], [-0.3, -0.05]], 0.1, '#2a2f4a');
+    const sa = ch ? -1.05 : -0.2; g.save(); g.translate(0.45, ch ? -1.05 : -0.8); g.rotate(sa); tube(g, [[0, 0.7], [0, -1.0]], 0.07, '#6a4a2a'); tube(g, [[-0.03, 0.1], [-0.3, -0.05]], 0.1, '#2a2f4a');
     const gl = g.createRadialGradient(0, -1.1, 0, 0, -1.1, ch ? 0.45 : 0.25); gl.addColorStop(0, 'rgba(220,250,255,1)'); gl.addColorStop(0.4, 'rgba(120,210,255,0.8)'); gl.addColorStop(1, 'rgba(120,210,255,0)'); g.fillStyle = gl; circ(g, 0, -1.1, ch ? 0.45 : 0.25); g.fill(); g.restore();
     g.globalAlpha = 1;
   }
   function drawStrikes(R, A, t) {
     for (const s of A.strikes) {
-      if (s.t < 0.9) { // telegraph on the ground
-        const k = s.t / 0.9, g = W(R, s.x, A.gy, 1); const pulse = 0.5 + 0.5 * Math.sin(t * 30);
-        g.beginPath(); g.ellipse(0, 0, 0.9, 0.22, 0, 0, TAU); g.fillStyle = `rgba(120,220,255,${0.25 + k * 0.4 * pulse})`; g.fill(); g.lineWidth = 0.05; g.strokeStyle = `rgba(230,250,255,${0.5 + k * 0.5})`; g.stroke();
+      if (s.t < HC.ADV.WARN) { // telegraph on the ground
+        const k = s.t / HC.ADV.WARN, g = W(R, s.x, A.gy, 1); const pulse = 0.5 + 0.5 * Math.sin(t * 30);
+        g.beginPath(); g.ellipse(0, 0, 0.8, 0.24, 0, 0, TAU); g.fillStyle = `rgba(140,230,255,${0.4 + k * 0.5 * pulse})`; g.shadowColor = '#bfefff'; g.shadowBlur = 0.6 * R.s * (0.5 + pulse); g.fill(); g.lineWidth = 0.07; g.strokeStyle = `rgba(240,252,255,${0.6 + k * 0.4})`; g.stroke(); g.shadowBlur = 0;
         g.globalAlpha = k * 0.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -12); g.lineWidth = 0.05 + k * 0.08; g.strokeStyle = '#bfefff'; g.setLineDash([0.3, 0.25]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
         g.font = '900 0.6px system-ui, Arial'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 0.1; g.strokeText('!', 0, -0.4); g.fillText('!', 0, -0.4);
       } else {
-        const g = W(R, s.x, A.gy, 1), a = Math.max(0, 1 - (s.t - 0.9) / 0.45), rnd = HC.rnd(Math.floor(s.seed + s.t * 25));
+        const g = W(R, s.x, A.gy, 1), a = Math.max(0, 1 - (s.t - HC.ADV.WARN) / 0.45), rnd = HC.rnd(Math.floor(s.seed + s.t * 25));
         const pts = [[0, 0]]; for (let y = -0.8; y > -12; y -= 0.8) pts.push([(rnd() - 0.5) * 0.9, y]);
         const path = () => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); };
         g.globalAlpha = a; path(); g.lineWidth = 0.7; g.strokeStyle = 'rgba(120,210,255,0.35)'; g.stroke(); path(); g.lineWidth = 0.28; g.strokeStyle = '#bfefff'; g.stroke(); path(); g.lineWidth = 0.1; g.strokeStyle = '#ffffff'; g.stroke();
         const gl = g.createRadialGradient(0, 0, 0, 0, 0, 1.6); gl.addColorStop(0, 'rgba(255,255,255,0.9)'); gl.addColorStop(1, 'rgba(150,220,255,0)'); g.fillStyle = gl; g.beginPath(); g.ellipse(0, 0, 1.6, 0.6, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
+      }
+    }
+  }
+  function drawMeteors(R, A, t) { // Moon boss: telegraphed meteor impacts (same timing as the Molfar strikes)
+    for (const s of A.strikes) {
+      if (s.t < HC.ADV.WARN) {
+        const k = s.t / HC.ADV.WARN, pulse = 0.5 + 0.5 * Math.sin(t * 30); let g = W(R, s.x, A.gy, 1);
+        g.beginPath(); g.ellipse(0, 0, 0.95, 0.24, 0, 0, TAU); g.fillStyle = `rgba(255,120,40,${0.2 + k * 0.45 * pulse})`; g.fill(); g.lineWidth = 0.05; g.strokeStyle = `rgba(255,220,150,${0.5 + k * 0.5})`; g.stroke();
+        g.font = '900 0.6px system-ui, Arial'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 0.1; g.strokeText('!', 0, -0.4); g.fillText('!', 0, -0.4);
+        const mx = s.x + (1 - k) * 7, my = A.gy + 0.4 + (1 - k) * 13; g = W(R, mx, my, 1);
+        g.globalAlpha = 0.8; g.beginPath(); g.moveTo(-0.3, -0.2); g.lineTo(2.6, -3.6); g.lineTo(0.35, 0.25); g.closePath(); const tl = g.createLinearGradient(0, 0, 2.4, -3.4); tl.addColorStop(0, 'rgba(255,200,90,0.9)'); tl.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = tl; g.fill(); g.globalAlpha = 1;
+        g.save(); g.rotate(t * 5 + s.seed); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = 0.42 + ((i * 37 + Math.floor(s.seed)) % 5) * 0.04; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); fs(g, lg(g, -0.4, -0.4, 0.4, 0.4, ['#ffcf7a', '#a0522d', '#4a2a1a']), 0.05); g.restore();
+      } else {
+        const g = W(R, s.x, A.gy, 1), a = Math.max(0, 1 - (s.t - HC.ADV.WARN) / 0.45);
+        g.globalAlpha = a; const gl = g.createRadialGradient(0, -0.3, 0, 0, -0.3, 2.0); gl.addColorStop(0, 'rgba(255,250,220,0.95)'); gl.addColorStop(0.4, 'rgba(255,150,60,0.7)'); gl.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = gl; g.beginPath(); g.ellipse(0, -0.3, 2.0, 1.2, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
       }
     }
   }
@@ -401,6 +423,7 @@
     for (const z of L.hazards) if (z.alive && vis(z.x - 1, z.x + 1)) drawSp(R, SPs.amanita, z.x, z.y, 1, false, Math.sin(time * 3 + z.x) * 0.05);
     for (const e of L.enemies) if (vis(e.x - 1, e.x + 1)) drawEnemy(R, e, time);
     if (L.arena && L.arena.kind === 'molfar') { drawStrikes(R, L.arena, time); }
+    if (L.arena && L.arena.kind === 'meteor') drawMeteors(R, L.arena, time);
     // hero
     const h = F.hero;
     if (h.star > 0) { const gg = W(R, h.x, h.y + h.h * 0.5, 1), gr = gg.createRadialGradient(0, 0, 0, 0, 0, 1.4); gr.addColorStop(0, `hsla(${(time * 400) % 360},100%,70%,0.55)`); gr.addColorStop(1, 'rgba(255,220,90,0)'); gg.fillStyle = gr; circ(gg, 0, 0, 1.4); gg.fill(); }
