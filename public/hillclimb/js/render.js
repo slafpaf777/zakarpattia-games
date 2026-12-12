@@ -219,10 +219,17 @@
       });
       // body
       if (c.empty && !VA.empty) VA.empty = HC.makeBody(c.id, true);
-      this.spr(c.empty ? VA.empty : VA.body, c.x, c.y, c.a);
-      // head (spring-bobbing), origin = neck base
-      const nb = toW(v.head.x + c.headOff[0], v.head.y - 0.3 + c.headOff[1]);
-      if (!c.empty) this.spr(this.head, nb[0], nb[1], c.a + c.headOff[0] * 1.4 + (G.dead ? 0.5 : 0), 1.12);
+      if (!c.empty && VA.body.front) { // painted driver: body-back layer, head + torso (full-res), body-front layer (tub, wheel, windscreen)
+        this.spr(VA.body, c.x, c.y, c.a);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(this.sx(c.x), this.sy(c.y)); g.rotate(-c.a); g.scale(s, s);
+        HC.drawDriver(g, c.id, c.headOff[0], c.headOff[1], c.headOff[0] * 1.4 + (G.dead ? 0.5 : 0));
+        this.spr(VA.body.front, c.x, c.y, c.a);
+      } else {
+        this.spr(c.empty ? VA.empty : VA.body, c.x, c.y, c.a);
+        // head (spring-bobbing), origin = neck base (vector fallback while the painted sprites load)
+        const nb = toW(v.head.x + c.headOff[0], v.head.y - 0.3 + c.headOff[1]);
+        if (!c.empty) this.spr(this.head, nb[0], nb[1], c.a + c.headOff[0] * 1.4 + (G.dead ? 0.5 : 0), 1.12);
+      }
       // wheels
       c.wheels.forEach((w, i) => this.spr(VA.wheels[i], w.x, w.y, w.a));
     }

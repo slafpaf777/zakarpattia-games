@@ -45,6 +45,41 @@
   }
 
   // ---------------- driver ----------------
+  const DRV_SPLIT = { split: true };
+  // painted driver: two PNG layers (torso incl. gripping hand, head). Per-vehicle placement in chassis canvas coords (y down):
+  // c = collar (neck join) point, s = metres per torso-PNG pixel, rot = torso tilt (radians, clockwise on screen).
+  HC.DRV = {
+    jeep:    { c: [-0.40, -0.80], s: 0.0023, rot: 0 },
+    viz:     { c: [-0.10, -0.88], s: 0.0023, rot: 0 },
+    tractor: { c: [-0.72, -1.06], s: 0.0023, rot: 0 },
+    moto:    { c: [-0.15, -0.95], s: 0.0021, rot: -0.12 },
+  };
+  HC.DRV_N = [118, 22];        // collar anchor in driver_body.png (px)
+  HC.DRV_HEAD_A = [79, 262];   // neck anchor in driver_head.png (px)
+  HC.DRV_HEAD_K = 0.75;        // head px -> body px scale ratio
+  HC.drv = { ready: false, head: new Image(), body: new Image() };
+  (function () {
+    const D = HC.drv; let n = 0;
+    const done = () => {
+      if (++n < 2) return;
+      D.ready = true;
+      try {
+        if (window.__hc && window.__hc.R) window.__hc.R.vehCache = {}; // rebuild vehicle sprites in the split (driver-less) form
+        if (HC.ui) { HC.ui.vp = {}; const m = document.getElementById('menu'); if (HC.ui.render && m && !m.classList.contains('hidden')) HC.ui.render(); }
+      } catch (e) { console.error(e); }
+    };
+    D.head.onload = D.body.onload = done;
+    D.head.onerror = D.body.onerror = () => console.warn('driver sprite failed to load; using vector driver');
+    D.head.src = 'img/driver_head.png?v=1'; D.body.src = 'img/driver_body.png?v=1';
+  })();
+  // draws head (behind) + torso in chassis canvas coords (origin = chassis, y down, 1 unit = 1 m). hx,hy: head spring offset (y up), tilt: head rotation (CCW)
+  HC.drawDriver = function (g, id, hx, hy, tilt) {
+    const D = HC.drv, P = HC.DRV[id]; if (!D.ready || !P) return;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const N = HC.DRV_N, A = HC.DRV_HEAD_A, hk = P.s * HC.DRV_HEAD_K;
+    g.save(); g.translate(P.c[0] + hx, P.c[1] - Math.min(hy, 0.04)); g.rotate(-tilt); g.scale(hk, hk); g.drawImage(D.head, -A[0], -A[1]); g.restore();
+    g.save(); g.translate(P.c[0], P.c[1]); g.rotate(P.rot - hx * 0.4); g.scale(P.s, P.s); g.drawImage(D.body, -N[0], -N[1]); g.restore();
+  };
   // p: {hip:[x,y], sh:[x,y], hand:[x,y], knee, foot, legs:boolean}
   function driverTorso(g, p) {
     if (HC._noDriver) return; // adventure: driver has stepped out
@@ -53,6 +88,9 @@
       tube(g, [p.hip, p.knee, p.foot], 0.17, '#2c3442', 'rgba(255,255,255,0.12)');
       rr(g, p.foot[0] - 0.08, p.foot[1] - 0.06, 0.26, 0.13, 0.05); fs(g, '#1c1612', 0.03);
     }
+    // painted driver sprites: the torso + head are drawn at full resolution by HC.drawDriver between the "back" and "front" body layers
+    if (HC._drvMode === 'back') throw DRV_SPLIT;
+    if (HC._drvMode === 'front') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); return; }
     // torso (shirt) + keptar vest
     g.beginPath();
     g.moveTo(hx - 0.16, hy + 0.04); g.lineTo(sx - 0.17, sy); g.quadraticCurveTo(sx, sy - 0.1, sx + 0.17, sy);
@@ -313,7 +351,13 @@
   // exhaust outlets (canvas coords)
   HC.EXHAUST = { jeep: [-1.78, 0.27], viz: [1.25, -1.08], tractor: [0.98, -1.47], moto: [-1.17, 0.05] };
   HC.WHEELTYPE = { jeep: 'chrome', viz: 'wood', tractor: 'tractor', moto: 'moto' };
-  HC.makeBody = (id, empty) => { HC._noDriver = !!empty; try { return sprite(4.0, 2.8, 2.0, 2.0, PX, BODY[id]); } finally { HC._noDriver = false; } };
+  HC.makeBody = (id, empty) => {
+    if (!empty && HC.drv.ready) { // split into the layers behind and in front of the (separately drawn) driver
+      const mk = (mode) => sprite(4.0, 2.8, 2.0, 2.0, PX, (g) => { HC._drvMode = mode; try { BODY[id](g); } catch (e) { if (e !== DRV_SPLIT) throw e; } finally { HC._drvMode = null; } });
+      const back = mk('back'); back.front = mk('front'); return back;
+    }
+    HC._noDriver = !!empty; try { return sprite(4.0, 2.8, 2.0, 2.0, PX, BODY[id]); } finally { HC._noDriver = false; }
+  };
 
   // ---------------- pickups / props ----------------
   HC.makeCoin = (v) => sprite(1.0, 1.0, 0.5, 0.5, 128, (g) => {

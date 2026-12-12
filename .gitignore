@@ -13,3 +13,5 @@ PUBLIC_URL.txt
 *.key
 .DS_Store
 *.tmp
+driver-src/
+icon-src/

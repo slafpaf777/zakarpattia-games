@@ -14,7 +14,8 @@
     const ox = 2.15 * px, oy = 2.15 * px, k = px / HC.PX;
     const put = (sp, x, y) => g.drawImage(sp.c, ox + x * px - sp.ox * sp.px * k, oy + y * px - sp.oy * sp.px * k, sp.c.width * k, sp.c.height * k);
     put(A.body, 0, 0);
-    put(G.R.head, v.head.x, -(v.head.y - 0.3));
+    if (A.body.front) { g.save(); g.translate(ox, oy); g.scale(px, px); HC.drawDriver(g, id, 0, 0, 0); g.restore(); put(A.body.front, 0, 0); }
+    else put(G.R.head, v.head.x, -(v.head.y - 0.3));
     v.wheels.forEach((w, i) => put(A.wheels[i], w.x, -w.y));
     return c.toDataURL();
   }
