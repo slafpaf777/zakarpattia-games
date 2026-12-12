@@ -1,11 +1,13 @@
 'use strict';
-// DOM menus: main menu, map / vehicle / tuning sheets, pause, results, credits, rotate hint.
+// DOM menus: main menu (tabs РЕЖИМ / ЕТАП / АПАРАТ / ТЮНІНГ + СТАРТ), settings, leaderboard, pause, results, credits, rotate hint.
 (function (HC) {
   const $ = (id) => document.getElementById(id);
   const UI = {};
   HC.ui = UI;
   let G;
-  const coinIco = '<i class="ci"></i>';
+  const ic = (n) => HC.icons[n]();
+  const coin = () => '<i class="cn">' + ic('coin') + '</i>';
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function vehPreview(id) {
     const v = HC.vehicle(id), A = G.R.vehAssets(id), px = 60, c = HC.cv(4.4 * px, 3.2 * px), g = c.getContext('2d');
@@ -26,26 +28,34 @@
     g.beginPath(); for (let x = 0; x <= W; x += 4) g.lineTo(x, H * 0.72 - (T.hs(x0 + x / s) - y0) * s); g.stroke(); g.restore();
     return c.toDataURL();
   }
-  const pips = (n, max) => '<span class="pips">' + Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('') + '</span>';
+  const pips = (n, max) => '<span class="pips">' + Array.from({ length: max }, (_, i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</span>';
+  const TABS = { mode: 'Режим', stage: 'Етап', veh: 'Апарат', tune: 'Тюнінг' };
+  const KIND = { map: 'stage', veh: 'veh', tune: 'tune', mode: 'mode', stage: 'stage' };
+  UI.tab = 'tune';
+  const eff = { engine: (l) => '+' + l * 13 + '% тяги', suspension: (l) => '+' + l * 5 + '% жорсткості', tires: (l) => '+' + Math.round(l * 7.5) + '% зчеплення', fuel: (l) => '+' + l * 16 + '% пального' };
+  const modes = [
+    { id: 'classic', name: 'Класика', icon: 'flag', desc: 'Безкінечний заїзд: газуй, збирай монети й сальто, їдь якнайдалі.' },
+    { id: 'adv', name: 'Пригода', icon: 'compass', desc: 'Їзда, потім пішки з Ґаздою — драбини, скрині та боси на кожній карті.' },
+  ];
 
   UI.init = (game) => {
     G = game;
-    $('btn-start').onclick = () => { G.audio.unlock(); G.audio.click(); UI.startRun('classic'); };
-    $('btn-adv').onclick = () => { G.audio.unlock(); G.audio.click(); UI.startRun('adv'); };
-    $('btn-lb').onclick = () => { G.audio.unlock(); G.audio.click(); UI.showBoard(); };
+    const click = () => { G.audio.unlock(); G.audio.click(); };
+    $('ic-coin').innerHTML = ic('coin'); $('btn-lb').innerHTML = ic('trophy'); $('btn-settings').innerHTML = ic('gear'); $('lb-ico').innerHTML = ic('trophy'); $('set-ico').innerHTML = ic('gear'); $('r-coinico').innerHTML = ic('coin');
+    document.querySelectorAll('.dk').forEach((b) => { const k = b.dataset.tab || 'start'; b.querySelector('.dico').innerHTML = ic(k === 'start' ? 'play' : k === 'mode' ? 'mode' : k === 'stage' ? 'stage' : k === 'veh' ? 'vehicle' : 'wrench'); if (b.dataset.tab) b.onclick = () => { click(); UI.sheet(b.dataset.tab); }; });
+    $('btn-start').onclick = () => { click(); UI.startRun(UI.mode); };
+    $('btn-lb').onclick = () => { click(); UI.showBoard(); };
     $('r-lb').onclick = () => { G.audio.click(); UI.showBoard(); };
     $('lb-close').onclick = () => { G.audio.click(); $('lb').classList.add('hidden'); };
-    $('btn-name').onclick = () => { G.audio.unlock(); G.audio.click(); UI.askName(); };
+    $('btn-settings').onclick = () => { click(); UI.refresh(); $('settings').classList.remove('hidden'); };
+    $('set-close').onclick = () => { G.audio.click(); $('settings').classList.add('hidden'); };
+    $('set-sound').onclick = () => { G.audio.unlock(); G.audio.setMuted(!G.audio.muted); UI.refresh(); };
+    $('set-credits').onclick = () => { click(); $('credits').classList.remove('hidden'); };
+    $('btn-name').onclick = () => { click(); UI.askName(); };
     $('name-ok').onclick = () => { if (HC.online.setName($('name-in').value)) { $('namebox').classList.add('hidden'); G.audio.buy(); if (!$('lb').classList.contains('hidden')) UI.showBoard(UI.lbMap); } else $('name-err').textContent = 'Мінімум 2 літери'; };
     $('name-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('name-ok').onclick(); });
     $('name-cancel').onclick = () => $('namebox').classList.add('hidden');
     HC.online.listeners.push(() => UI.refresh());
-    $('tile-map').onclick = () => { G.audio.unlock(); G.audio.click(); UI.sheet('map'); };
-    $('tile-veh').onclick = () => { G.audio.unlock(); G.audio.click(); UI.sheet('veh'); };
-    $('tile-tune').onclick = () => { G.audio.unlock(); G.audio.click(); UI.sheet('tune'); };
-    $('sheet-close').onclick = () => { G.audio.click(); $('sheet').classList.add('hidden'); if (G.state === 'menu') $('menu').classList.remove('hidden'); UI.refresh(); };
-    $('btn-sound').onclick = () => { G.audio.unlock(); G.audio.setMuted(!G.audio.muted); UI.refresh(); };
-    $('btn-credits').onclick = () => { G.audio.unlock(); $('credits').classList.remove('hidden'); };
     $('credits-close').onclick = () => $('credits').classList.add('hidden');
     $('p-resume').onclick = () => UI.hidePause();
     $('p-restart').onclick = () => { $('pause').classList.add('hidden'); G.audio.engineStop(); G.audio.siren(false); G.audio.rumble(false); UI.startRun(UI.mode); };
@@ -61,88 +71,103 @@
   UI.checkRot = () => { const port = window.innerHeight > window.innerWidth * 1.05; $('rotate').classList.toggle('hidden', !port || UI.rotDismissed); };
   UI.toMenu = () => {
     $('hud-layer').classList.add('hidden');
-    G.menu(HC.save.map, HC.save.veh); $('menu').classList.remove('hidden'); UI.refresh();
+    G.menu(HC.save.map, HC.save.veh); $('menu').classList.remove('hidden'); UI.refresh(); UI.render();
   };
   UI.startRun = (mode) => {
-    $('menu').classList.add('hidden'); $('sheet').classList.add('hidden');
+    $('menu').classList.add('hidden');
     UI.mode = mode === 'adv' ? 'adv' : 'classic'; HC.save.mode = UI.mode; HC.persist();
     if (!HC.mapOpen(HC.map(HC.save.map))) HC.save.map = 'polonyna';
     G.start(HC.save.map, HC.save.veh, UI.mode);
   };
   UI.mode = HC.save.mode === 'adv' ? 'adv' : 'classic';
   UI.askName = () => { $('name-in').value = (HC.online && HC.online.name) || ''; $('name-err').textContent = ''; $('namebox').classList.remove('hidden'); setTimeout(() => { try { $('name-in').focus(); } catch (e) {} }, 50); };
-  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   UI.showBoard = async (map) => {
     map = map || UI.lbMap || HC.save.map; UI.lbMap = map;
     $('lb').classList.remove('hidden');
     const tabs = [['all', 'Усі карти']].concat(HC.MAPS.map(m => [m.id, m.name]));
-    $('lb-tabs').innerHTML = tabs.map(([id, n]) => `<button data-m="${id}" class="${id === map ? 'on' : ''}">${esc(n)}</button>`).join('');
+    $('lb-tabs').innerHTML = tabs.map(([id, n]) => '<button data-m="' + id + '" class="' + (id === map ? 'on' : '') + '">' + esc(n) + '</button>').join('');
     $('lb-tabs').querySelectorAll('button').forEach(b => b.onclick = () => { G.audio.click(); UI.showBoard(b.dataset.m); });
     $('lb-rows').innerHTML = '<tr><td colspan="3" style="text-align:center">Завантаження…</td></tr>';
     const r = await HC.online.board(map);
     if (UI.lbMap !== map) return;
     if (!r || !r.rows) { $('lb-rows').innerHTML = '<tr><td colspan="3" style="text-align:center">Немає зв’язку з сервером</td></tr>'; $('lb-me').textContent = ''; return; }
-    $('lb-rows').innerHTML = r.rows.length ? r.rows.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : x.place}</td><td class="nm">${esc(x.name)}</td><td>${HC.fmt(x.best)} м</td></tr>`).join('') : '<tr><td colspan="3" style="text-align:center">Ще ніхто не грав — будь першим!</td></tr>';
+    $('lb-rows').innerHTML = r.rows.length ? r.rows.map(x => '<tr class="' + (x.me ? 'me' : '') + '"><td>' + (x.place <= 3 ? ['🥇', '🥈', '🥉'][x.place - 1] : x.place) + '</td><td class="nm">' + esc(x.name) + '</td><td>' + HC.fmt(x.best) + ' м</td></tr>').join('') : '<tr><td colspan="3" style="text-align:center">Ще ніхто не грав — будь першим!</td></tr>';
     const nm = HC.online.name;
-    $('lb-me').innerHTML = !nm ? 'Вкажи ім’я, щоб потрапити в рейтинг: <a href="#" id="lb-name" style="color:#2b6bd6">ввести ім’я</a>' : (r.me ? `Ти: <b>${esc(r.me.name)}</b> — ${r.me.place} місце з ${r.total}, ${HC.fmt(r.me.best)} м` : `Ти: <b>${esc(nm)}</b>`);
+    $('lb-me').innerHTML = !nm ? 'Вкажи ім’я, щоб потрапити в рейтинг: <a href="#" id="lb-name" style="color:#7ad4ff">ввести ім’я</a>' : (r.me ? 'Ти: <b>' + esc(r.me.name) + '</b> — ' + r.me.place + ' місце з ' + r.total + ', ' + HC.fmt(r.me.best) + ' м' : 'Ти: <b>' + esc(nm) + '</b>');
     const ln = $('lb-name'); if (ln) ln.onclick = (e) => { e.preventDefault(); UI.askName(); };
   };
   UI.refresh = () => {
-    $('m-coins').textContent = HC.fmt(HC.save.coins); $('s-coins').textContent = HC.fmt(HC.save.coins);
+    $('m-coins').textContent = HC.fmt(HC.save.coins);
+    const nm = (HC.online && HC.online.name) || '';
+    $('set-name-v').textContent = nm || 'не вказано';
+    $('set-sound').textContent = G.audio.muted ? 'Вимк.' : 'Увімк.';
+    $('set-sound').classList.toggle('green', !G.audio.muted);
     const m = HC.map(HC.save.map), v = HC.vehicle(HC.save.veh);
-    $('m-map').textContent = m.name; $('m-veh').textContent = v.name;
-    $('m-best').textContent = HC.best(m.id, v.id) ? 'Рекорд: ' + HC.fmt(HC.best(m.id, v.id)) + ' м' : 'Рекорду ще нема';
-    const lv = HC.UPGRADES.reduce((a, u) => a + HC.upLvl(v.id, u.id), 0);
-    $('m-tune').textContent = 'Рівень ' + lv + ' / ' + HC.UPGRADES.length * HC.MAX_LVL;
-    $('btn-sound').textContent = G.audio.muted ? '🔇' : '🔊';
-    $('m-name').textContent = (HC.online && HC.online.name) || 'Вкажи ім’я';
+    $('stage-sel').innerHTML = '<b>' + (UI.mode === 'adv' ? 'Пригода' : 'Класика') + '</b> · ' + esc(m.name) + ' · ' + esc(v.name);
   };
-  UI.sheet = (kind) => {
-    const body = $('sheet-body'); body.innerHTML = ''; $('sheet').classList.remove('hidden'); $('menu').classList.add('hidden');
-    $('sheet-title').textContent = kind === 'map' ? 'Обери карту' : kind === 'veh' ? 'Обери транспорт' : 'Тюнінг: ' + HC.vehicle(HC.save.veh).name;
-    UI.kind = kind;
-    if (kind === 'map') HC.MAPS.forEach(m => {
-      const open = HC.mapOpen(m), el = document.createElement('div'); el.className = 'card' + (HC.save.map === m.id ? ' sel' : '') + (open ? '' : ' locked');
-      const b = HC.best(m.id, HC.save.veh), tot = HC.save.total || 0;
-      const lockTxt = open ? '' : `<p class="best">🔓 Або безкоштовно після ${HC.fmt(m.unlockDist)} м загального пробігу (у тебе ${HC.fmt(tot)} м)</p>`;
-      el.innerHTML = `<img src="${UI.mp[m.id] || (UI.mp[m.id] = mapPreview(m))}"><h3>${m.name}</h3><p>${m.desc}</p>${open ? `<p class="best">🏁 Рекорд: ${b ? HC.fmt(b) + ' м' : 'ще нема'}</p>` : lockTxt}${!open ? `<b class="tag buy ${HC.save.coins >= m.price ? '' : 'no'}">${coinIco}${HC.fmt(m.price)}</b>` : HC.save.map === m.id ? '<b class="tag">ОБРАНО</b>' : '<b class="tag go">ОБРАТИ</b>'}`;
-      el.onclick = () => {
-        if (!open) { if (HC.save.coins < m.price) { G.audio.tone(200, 0.15, 'square', 0.1); el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); return; }
-          HC.save.coins -= m.price; (HC.save.maps || (HC.save.maps = {}))[m.id] = true; G.audio.buy(); }
-        else G.audio.click();
-        HC.save.map = m.id; HC.persist(); G.menu(HC.save.map, HC.save.veh); UI.sheet('map'); UI.refresh(); };
-      body.appendChild(el);
-    });
-    if (kind === 'veh') HC.VEHICLES.forEach(v => {
-      const own = !!HC.save.owned[v.id], el = document.createElement('div'); el.className = 'card' + (HC.save.veh === v.id ? ' sel' : '') + (own ? '' : ' locked');
-      const st = v.stats;
-      el.innerHTML = `<img src="${UI.vp[v.id] || (UI.vp[v.id] = vehPreview(v.id))}"><h3>${v.name}</h3>
-        <div class="stats"><span>Потужність</span>${pips(st.power, 5)}<span>Швидкість</span>${pips(st.speed, 5)}<span>Зчеплення</span>${pips(st.grip, 5)}<span>Стійкість</span>${pips(st.stab, 5)}</div>
-        ${own ? (HC.save.veh === v.id ? '<b class="tag">ОБРАНО</b>' : '<b class="tag go">ОБРАТИ</b>') : `<b class="tag buy ${HC.save.coins >= v.price ? '' : 'no'}">${coinIco}${HC.fmt(v.price)}</b>`}`;
-      el.onclick = () => {
-        if (!own) { if (HC.save.coins < v.price) { G.audio.tone(200, 0.15, 'square', 0.1); el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); return; }
-          HC.save.coins -= v.price; HC.save.owned[v.id] = true; G.audio.buy(); }
-        else G.audio.click();
-        HC.save.veh = v.id; HC.persist(); G.menu(HC.save.map, HC.save.veh); UI.sheet('veh'); UI.refresh();
-      };
-      body.appendChild(el);
-    });
-    if (kind === 'tune') {
-      const v = HC.vehicle(HC.save.veh);
-      const eff = { engine: (l) => `+${l * 13}% тяги`, suspension: (l) => `+${l * 5}% жорсткості`, tires: (l) => `+${Math.round(l * 7.5)}% зчеплення`, fuel: (l) => `+${l * 16}% пального` };
-      HC.UPGRADES.forEach(u => {
-        const l = HC.upLvl(v.id, u.id), max = l >= HC.MAX_LVL, price = HC.upgradePrice(u, l);
-        const el = document.createElement('div'); el.className = 'card up';
-        el.innerHTML = `<div class="ico">${u.icon}</div><h3>${u.name}</h3>${pips(l, HC.MAX_LVL)}<p>${eff[u.id](l)}</p>${max ? '<b class="tag">МАКС</b>' : `<b class="tag buy ${HC.save.coins >= price ? '' : 'no'}">${coinIco}${HC.fmt(price)}</b>`}`;
-        el.onclick = () => {
-          if (max) return;
-          if (HC.save.coins < price) { G.audio.tone(200, 0.15, 'square', 0.1); el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); return; }
+  // legacy entry point (kept for callers): 'map' | 'veh' | 'tune' | 'mode'
+  UI.sheet = (kind) => { UI.tab = KIND[kind] || 'tune'; $('menu').classList.remove('hidden'); UI.render(); };
+
+  const bad = (el) => { G.audio.tone(200, 0.15, 'square', 0.1); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); const h = el.querySelector('.hc-head'); if (h) { h.classList.remove('bad'); void h.offsetWidth; h.classList.add('bad'); } setTimeout(() => el.classList.remove('shake'), 420); };
+  const card = (cls, head, main, foot, onclick, extra) => { const el = document.createElement('div'); el.className = 'hc-card ' + cls; el.innerHTML = '<div class="hc-in">' + head + main + foot + '</div>'; el.onclick = onclick; return el; };
+  const headPrice = (price, afford) => '<div class="hc-head ' + (afford ? '' : 'no') + '">' + coin() + HC.fmt(price) + '</div>';
+
+  UI.render = (pop) => {
+    const body = $('stage-body'), tab = UI.tab; body.innerHTML = '';
+    document.querySelectorAll('.dk[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    const v = HC.vehicle(HC.save.veh), els = [];
+    $('stage-title').innerHTML = TABS[tab] + (tab === 'tune' ? '<em>' + esc(v.name) + '</em>' : '');
+    body.className = 'cardrow' + (tab === 'stage' || tab === 'veh' ? ' scroll' : '') + (tab === 'mode' ? ' mode1' : '') + (tab === 'tune' ? ' up' : '');
+    $('m-coins').textContent = HC.fmt(HC.save.coins);
+    if (tab === 'tune') HC.UPGRADES.forEach((u) => {
+      const l = HC.upLvl(v.id, u.id), max = l >= HC.MAX_LVL, price = HC.upgradePrice(u, l), afford = HC.save.coins >= price;
+      const cells = Array.from({ length: HC.MAX_LVL }, (_, i) => '<i class="' + (i < l ? 'on' : '') + '"></i>').join('');
+      const el = card('up', max ? '<div class="hc-head max">МАКС</div>' : headPrice(price, afford),
+        '<div class="hc-main"><div class="lvbar">' + cells + '</div><div class="hc-ico">' + HC.icons.up[u.id]() + '</div></div>',
+        '<div class="hc-foot"><span class="nm">' + u.name + '<small>' + eff[u.id](l) + '</small></span><b class="frac">' + l + '/' + HC.MAX_LVL + '</b></div>',
+        () => {
+          if (max) { G.audio.click(); return; }
+          if (HC.save.coins < price) { bad(el); return; }
           HC.save.coins -= price; HC.save.up[v.id] = HC.save.up[v.id] || {}; HC.save.up[v.id][u.id] = l + 1; HC.persist(); G.audio.buy();
-          G.menu(HC.save.map, HC.save.veh); UI.sheet('tune'); UI.refresh();
-        };
-        body.appendChild(el);
-      });
-    }
+          G.menu(HC.save.map, HC.save.veh); UI.refresh(); UI.render(u.id);
+        });
+      el.dataset.k = u.id; els.push(el);
+    });
+    if (tab === 'stage') HC.MAPS.forEach((m) => {
+      const open = HC.mapOpen(m), sel = HC.save.map === m.id, b = HC.best(m.id, HC.save.veh), tot = HC.save.total || 0, afford = HC.save.coins >= m.price;
+      const head = open ? '<div class="hc-head ' + (sel ? 'badge' : '') + '">' + (sel ? 'ОБРАНО' : 'ВІДКРИТО') + '</div>' : headPrice(m.price, afford);
+      const sub = open ? 'Рекорд: <b>' + (b ? HC.fmt(b) + ' м' : 'ще нема') + '</b>' : '<span class="unl">або безкоштовно після ' + HC.fmt(m.unlockDist || 0) + ' м пробігу<br>(у тебе ' + HC.fmt(tot) + ' м)</span>';
+      const el = card('stagec' + (sel ? ' sel' : '') + (open ? '' : ' locked'), head,
+        '<div class="hc-prev map"><img alt="" src="' + (UI.mp[m.id] || (UI.mp[m.id] = mapPreview(m))) + '"></div>',
+        '<div class="hc-name">' + esc(m.name) + '</div><div class="hc-sub">' + (m.unlockDist || open ? sub : sub) + '</div>',
+        () => {
+          if (!open) { if (HC.save.coins < m.price) { bad(el); return; } HC.save.coins -= m.price; (HC.save.maps || (HC.save.maps = {}))[m.id] = true; G.audio.buy(); } else G.audio.click();
+          HC.save.map = m.id; HC.persist(); G.menu(HC.save.map, HC.save.veh); UI.refresh(); UI.render(m.id);
+        });
+      el.dataset.k = m.id; els.push(el);
+    });
+    if (tab === 'veh') HC.VEHICLES.forEach((x) => {
+      const own = !!HC.save.owned[x.id], sel = HC.save.veh === x.id, afford = HC.save.coins >= x.price, st = x.stats;
+      const head = own ? '<div class="hc-head ' + (sel ? 'badge' : '') + '">' + (sel ? 'ОБРАНО' : 'ВІДКРИТО') + '</div>' : headPrice(x.price, afford);
+      const el = card('vehc' + (sel ? ' sel' : '') + (own ? '' : ' locked'), head,
+        '<div class="hc-prev"><img alt="" src="' + (UI.vp[x.id] || (UI.vp[x.id] = vehPreview(x.id))) + '"></div>',
+        '<div class="hc-name">' + esc(x.name) + '</div><div class="stats"><span>Потужність</span>' + pips(st.power, 5) + '<span>Швидкість</span>' + pips(st.speed, 5) + '<span>Зчеплення</span>' + pips(st.grip, 5) + '<span>Стійкість</span>' + pips(st.stab, 5) + '</div>',
+        () => {
+          if (!own) { if (HC.save.coins < x.price) { bad(el); return; } HC.save.coins -= x.price; HC.save.owned[x.id] = true; G.audio.buy(); } else G.audio.click();
+          HC.save.veh = x.id; HC.persist(); G.menu(HC.save.map, HC.save.veh); UI.refresh(); UI.render(x.id);
+        });
+      el.dataset.k = x.id; els.push(el);
+    });
+    if (tab === 'mode') modes.forEach((md) => {
+      const sel = UI.mode === md.id;
+      const el = card('mode' + (sel ? ' sel' : ''), '<div class="hc-head ' + (sel ? 'badge' : '') + '">' + (sel ? 'ОБРАНО' : 'ОБРАТИ') + '</div>',
+        '<div class="hc-main"><div class="hc-ico">' + ic(md.icon) + '</div></div>',
+        '<div class="hc-name">' + md.name + '</div><div class="hc-sub">' + md.desc + '</div>',
+        () => { G.audio.click(); UI.mode = md.id; HC.save.mode = md.id; HC.persist(); UI.refresh(); UI.render(md.id); });
+      el.dataset.k = md.id; els.push(el);
+    });
+    els.forEach((e) => { if (pop && e.dataset.k === pop) { e.classList.add('pop'); } body.appendChild(e); });
+    if (pop && (tab === 'stage' || tab === 'veh')) { const s = body.querySelector('.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     UI.refresh();
   };
   UI.mp = {}; UI.vp = {};

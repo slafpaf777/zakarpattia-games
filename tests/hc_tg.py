@@ -13,7 +13,7 @@ with sync_playwright() as p:
     ctx = br.new_context(viewport={'width': 844, 'height': 390}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.route('https://telegram.org/js/telegram-web-app.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=STUB))
     pg.goto(BASE + '#tgWebAppData=x&tgWebAppPlatform=ios'); pg.wait_for_timeout(1500)
-    R['tg_identity'] = pg.evaluate("({ pid: HC.online.pid, name: HC.online.name, calls: Telegram.WebApp.calls, menuName: document.getElementById('m-name').textContent })")
+    R['tg_identity'] = pg.evaluate("({ pid: HC.online.pid, name: HC.online.name, calls: Telegram.WebApp.calls, menuName: document.getElementById('set-name-v').textContent })")
     def run(map_id, secs):
         pg.evaluate("m => { HC.save.map = m; HC.save.owned = Object.assign(HC.save.owned, {}); HC.save.maps = { moon: true }; HC.ui.startRun('classic'); __hc.input.kGas = true; __hc.updInput(); }", map_id)
         time.sleep(secs); pg.evaluate("() => { __hc.input.kGas = false; __hc.updInput(); __hc.finish(); }"); time.sleep(1.5)
@@ -34,10 +34,10 @@ with sync_playwright() as p:
     # ---- outside Telegram: manual name, persisted, editable ----
     ctx = br.new_context(viewport={'width': 844, 'height': 390}); pg = ctx.new_page(); errs2 = []; pg.on('pageerror', lambda e: errs2.append(str(e)))
     pg.goto(BASE); pg.wait_for_timeout(1000)
-    R['web_before'] = pg.evaluate("({ pid: HC.online.pid, name: HC.online.name, menuName: document.getElementById('m-name').textContent })")
-    pg.click('#btn-name'); pg.fill('#name-in', 'Гість Тест'); pg.click('#name-ok'); pg.wait_for_timeout(500)
+    R['web_before'] = pg.evaluate("({ pid: HC.online.pid, name: HC.online.name, menuName: document.getElementById('set-name-v').textContent })")
+    pg.click('#btn-settings'); pg.click('#btn-name'); pg.fill('#name-in', 'Гість Тест'); pg.click('#name-ok'); pg.wait_for_timeout(500)
     pg.reload(); pg.wait_for_timeout(1000)
-    R['web_after_reload'] = pg.evaluate("({ pid: HC.online.pid, name: HC.online.name, menuName: document.getElementById('m-name').textContent })")
+    R['web_after_reload'] = pg.evaluate("({ pid: HC.online.pid, name: HC.online.name, menuName: document.getElementById('set-name-v').textContent })")
     pg.click('#btn-name'); pg.fill('#name-in', 'Гість Два'); pg.click('#name-ok'); pg.wait_for_timeout(300)
     R['web_edited'] = pg.evaluate("HC.online.name")
     R['registered_zero'] = [r for r in board('all')['rows'] if r.get('name') == 'Гість Два']
