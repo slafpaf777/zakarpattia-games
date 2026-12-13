@@ -9,15 +9,25 @@
   const coin = () => '<i class="cn">' + ic('coin') + '</i>';
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // crop the transparent margins of a rendered vehicle and re-centre it with a small even padding, so it fills the card preview
+  function fitPreview(src) {
+    const W = src.width, H = src.height, d = src.getContext('2d').getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return src.toDataURL();
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, pad = Math.round(Math.max(bw, bh) * 0.05), ow = bw + pad * 2, oh = bh + pad * 2;
+    const out = HC.cv(ow, oh); out.getContext('2d').drawImage(src, x0, y0, bw, bh, pad, pad, bw, bh);
+    return out.toDataURL();
+  }
   function vehPreview(id) {
     const v = HC.vehicle(id), A = G.R.vehAssets(id), px = 60, c = HC.cv(4.4 * px, 3.2 * px), g = c.getContext('2d');
-    const ox = 2.15 * px, oy = 2.15 * px, k = px / HC.PX;
+    let ox = 2.15 * px, oy = 2.15 * px; const k = px / HC.PX;
     const put = (sp, x, y) => g.drawImage(sp.c, ox + x * px - sp.ox * sp.px * k, oy + y * px - sp.oy * sp.px * k, sp.c.width * k, sp.c.height * k);
     put(A.body, 0, 0);
     if (A.body.front) { g.save(); g.translate(ox, oy); g.scale(px, px); HC.drawDriver(g, id, 0, 0, 0); g.restore(); put(A.body.front, 0, 0); }
     else put(G.R.head, v.head.x, -(v.head.y - 0.3));
     v.wheels.forEach((w, i) => put(A.wheels[i], w.x, -w.y));
-    return c.toDataURL();
+    return fitPreview(c);
   }
   function mapPreview(m) {
     const W = 300, H = 150, c = HC.cv(W, H), g = c.getContext('2d'), A = G.R.mapAssets(m);

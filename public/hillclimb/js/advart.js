@@ -1,5 +1,5 @@
 'use strict';
-// «Пригода» art: Hutsul on foot, enemies, mushrooms, banosh, crates, gates, ТЦК van, Мольфар, excavator, avalanche,
+// «Пригода» art: the driver on foot, enemies, mushrooms, banosh, crates, gates, ТЦК van, Мольфар, excavator, avalanche,
 // on-foot level renderer, HUDs, touch controls and the iris transition. Same cartoon language as art.js: thick ink outlines + gradients.
 (function (HC) {
   const INK = '#1d1410', TAU = Math.PI * 2;
@@ -16,8 +16,38 @@
   const tube = (g, pts, w, col, hi) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.lineWidth = w + 0.06; g.strokeStyle = INK; g.stroke(); g.lineWidth = w; g.strokeStyle = col; g.stroke(); if (hi) { g.lineWidth = w * 0.3; g.strokeStyle = hi; g.stroke(); } };
   const rr = (g, x, y, w, h, r) => HC.rr(g, x, y, w, h, r);
 
-  // ================= Hutsul on foot =================
+  // ================= modern driver on foot (same painted character as behind the wheel) =================
   // P: {face, st, ph, cph, vx, vy, k, t, tHang, cu}
+  // Outfit from the driver's reference: beige knitted vest over a blue-and-white striped telnyashka, dark cargo trousers,
+  // black belt and boots; the head is the real img/driver_head.png sprite (grey flat cap, moustache, neck tattoo).
+  const STRIPE_W = '#e9edf0', STRIPE_B = '#2f5d8c', PANTS = '#2b2f36', PANTS_D = '#1f2228';
+  // striped telnyashka sleeve along a polyline: ink outline, white base, blue bands across the limb
+  function stripedLimb(g, pts, w) {
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.lineWidth = w + 0.055; g.strokeStyle = INK; g.stroke();
+    g.lineWidth = w; g.strokeStyle = STRIPE_W; g.stroke();
+    g.save(); g.lineWidth = w; g.strokeStyle = STRIPE_B;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0); if (L < 1e-4) continue;
+      const ux = (x1 - x0) / L, uy = (y1 - y0) / L, nx = -uy, ny = ux, step = 0.062;
+      for (let d = step * 0.5; d < L; d += step) {
+        const cx = x0 + ux * d, cy = y0 + uy * d;
+        g.beginPath(); g.moveTo(cx - nx * w * 0.5, cy - ny * w * 0.5); g.lineTo(cx + nx * w * 0.5, cy + ny * w * 0.5); g.lineWidth = 0.028; g.stroke();
+      }
+    }
+    g.restore();
+    // soft shading on the lower edge
+    g.save(); g.globalAlpha = 0.18; g.lineWidth = w * 0.28; g.strokeStyle = '#1d2a3a'; g.beginPath();
+    pts.forEach((p, i) => i ? g.lineTo(p[0], p[1] + w * 0.3) : g.moveTo(p[0], p[1] + w * 0.3)); g.stroke(); g.restore();
+  }
+  function fallbackHead(g) { // while driver_head.png is still loading: modern grey flat cap + moustache (no folkloric hat)
+    rr(g, -0.06, -0.1, 0.12, 0.14, 0.04); fs(g, '#e9a878', 0.03);
+    circ(g, 0.0, -0.27, 0.2); fs(g, lg(g, -0.2, -0.45, 0.2, -0.1, ['#f2b98c', '#d9956a']), 0.035);
+    g.beginPath(); g.ellipse(0.13, -0.19, 0.1, 0.03, -0.1, 0, TAU); fs(g, '#6b4426', 0.015);
+    g.fillStyle = '#2a1a10'; circ(g, 0.1, -0.3, 0.025); g.fill();
+    g.beginPath(); g.ellipse(-0.01, -0.43, 0.25, 0.13, 0, Math.PI, TAU); g.lineTo(0.3, -0.41); g.closePath(); fs(g, lg(g, 0, -0.56, 0, -0.4, ['#8a8178', '#5b554e']), 0.035);
+    g.beginPath(); g.ellipse(0.2, -0.41, 0.14, 0.035, 0.1, 0, TAU); fs(g, '#5b554e', 0.025);
+  }
   HC.drawHutsul = function (R, x, y, P) {
     const k = P.k || 1, g = W(R, x, y, k, P.face < 0, 0), t = P.t || 0, st = P.st;
     const air = st === 'normal' && !P.ground, run = st === 'normal' && P.ground && Math.abs(P.vx) > 0.4;
@@ -35,44 +65,61 @@
       const sw = Math.sin(t * 3) * 0.1; legs[0] = [0.1 + sw, 0.2]; legs[1] = [0.25 + sw, 0.35]; arms[0] = [2.95, 0.05]; arms[1] = [3.0, 0.05];
       if (st === 'climbUp') { const u = P.cu ? Math.min(1, P.cu.t) : 0; legs[1] = [0.9 * u, 1.3 * u]; arms[0] = arms[1] = [3.0 - u * 1.6, 0.5 * u]; lean = u * 0.25; }
     } else if (st === 'dead') { legs[0] = [0.6, 0.4]; legs[1] = [-0.6, 0.4]; arms[0] = [2.3, 0]; arms[1] = [-2.3, 0]; }
-    else { bob = Math.sin(t * 2.2) * 0.012; legs[0] = [-0.08, 0.05]; legs[1] = [0.1, 0.08]; }
+    else { bob = Math.sin(t * 2.2) * 0.012; legs[0] = [-0.08, 0.05]; legs[1] = [0.1, 0.08]; arms[0] = [-0.12, 0.22]; arms[1] = [0.1, 0.2]; }
     g.rotate(lean);
     const hipY = -0.64 - bob, shY = -1.06 - bob, L1 = 0.31, L2 = 0.31, A1 = 0.25, A2 = 0.24;
-    const leg = (i, col, dark) => {
+    const leg = (i, col) => {
       const [a, b] = legs[i], hx = i ? 0.04 : -0.04, kx = hx + Math.sin(a) * L1, ky = hipY + Math.cos(a) * L1, fx = kx + Math.sin(a - b) * L2, fy = ky + Math.cos(a - b) * L2;
-      tube(g, [[hx, hipY], [kx, ky], [fx, fy]], 0.15, col, dark ? null : 'rgba(255,255,255,0.15)');
-      // postoly (leather moccasins) with wraps
-      g.save(); g.translate(fx, fy); g.rotate(a - b - (st === 'dead' ? 0 : 0) );
-      g.beginPath(); g.ellipse(0.06, 0.0, 0.13, 0.065, 0, 0, TAU); fs(g, dark ? '#3e2410' : '#6b3e1c', 0.035);
-      g.beginPath(); g.moveTo(-0.02, -0.04); g.lineTo(0.1, -0.03); g.lineWidth = 0.02; g.strokeStyle = '#e8d6b4'; g.stroke(); g.restore();
-      g.beginPath(); g.moveTo(kx + (fx - kx) * 0.45 - 0.07, ky + (fy - ky) * 0.45); g.lineTo(kx + (fx - kx) * 0.45 + 0.07, ky + (fy - ky) * 0.55); g.lineWidth = 0.025; g.strokeStyle = dark ? '#b8a888' : '#f6ecd6'; g.stroke();
+      tube(g, [[hx, hipY], [kx, ky], [fx, fy]], 0.16, col, i ? 'rgba(255,255,255,0.10)' : null);
+      // cargo pocket on the thigh (outer side)
+      const tx = hx + (kx - hx) * 0.5, ty = hipY + (ky - hipY) * 0.5;
+      g.save(); g.translate(tx, ty); g.rotate(-a); rr(g, -0.075, -0.06, 0.12, 0.13, 0.02); g.fillStyle = i ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.18)'; g.fill(); g.lineWidth = 0.018; g.strokeStyle = 'rgba(10,10,12,0.7)'; g.stroke(); g.restore();
+      // black boot with a light sole line
+      g.save(); g.translate(fx, fy); g.rotate(a - b);
+      rr(g, -0.1, -0.09, 0.27, 0.15, 0.045); fs(g, lg(g, 0, -0.09, 0, 0.06, ['#2e2a28', '#14110f']), 0.035);
+      g.fillStyle = '#4a4540'; g.fillRect(-0.09, 0.035, 0.25, 0.02);
+      g.strokeStyle = 'rgba(200,190,170,0.55)'; g.lineWidth = 0.014; g.beginPath(); g.moveTo(-0.04, -0.07); g.lineTo(-0.02, -0.01); g.moveTo(0.0, -0.07); g.lineTo(0.02, -0.01); g.stroke();
+      g.restore();
     };
-    const arm = (i, col) => {
-      const [a, b] = arms[i], sx = 0.02, sy = shY + 0.07, ex = sx + Math.sin(a) * A1, ey = sy + Math.cos(a) * A1, hx = ex + Math.sin(a + b) * A2, hy = ey + Math.cos(a + b) * A2;
-      tube(g, [[sx, sy], [ex, ey], [hx, hy]], 0.12, col);
-      g.fillStyle = '#c4161c'; circ(g, ex + (hx - ex) * 0.75, ey + (hy - ey) * 0.75, 0.045); g.fill();
-      circ(g, hx, hy, 0.065); fs(g, '#f2c39b', 0.03);
+    const arm = (i) => {
+      const [a, b] = arms[i], sx = i ? 0.15 : -0.12, sy = shY + 0.08, ex = sx + Math.sin(a) * A1, ey = sy + Math.cos(a) * A1, hx = ex + Math.sin(a + b) * A2, hy = ey + Math.cos(a + b) * A2;
+      stripedLimb(g, [[sx, sy], [ex, ey], [hx, hy]], 0.125);
+      // wrist tattoo band on the front arm + hand
+      if (i === 1) { g.save(); g.strokeStyle = '#2b2b33'; g.lineWidth = 0.022; const wx = ex + (hx - ex) * 0.78, wy = ey + (hy - ey) * 0.78; g.beginPath(); g.arc(wx, wy, 0.05, 0, TAU); g.stroke(); g.restore(); }
+      circ(g, hx, hy, 0.066); fs(g, '#e8a97e', 0.03);
     };
-    arm(0, '#d9d2c3'); leg(0, '#7e1a14', true);
-    // taistra (embroidered shoulder bag) on the back hip
-    g.save(); g.translate(-0.2, hipY + 0.02 + Math.sin((P.ph || 0) * 2) * 0.015 * (run ? 1 : 0)); g.rotate(0.15);
-    rr(g, -0.11, -0.08, 0.2, 0.2, 0.03); fs(g, '#c4161c', 0.03); g.fillStyle = '#1d1410'; for (let q = 0; q < 3; q++) g.fillRect(-0.08 + q * 0.06, -0.02, 0.03, 0.03); g.fillStyle = '#f2c14e'; g.fillRect(-0.09, 0.07, 0.17, 0.025); g.restore();
-    leg(1, '#b3261e');
-    // torso: shirt + red keptar + wide leather cheres belt
-    g.beginPath(); g.moveTo(-0.17, hipY + 0.06); g.lineTo(-0.19, shY + 0.06); g.quadraticCurveTo(0.0, shY - 0.06, 0.19, shY + 0.06); g.lineTo(0.17, hipY + 0.06); g.closePath();
-    fs(g, lg(g, 0, shY, 0, hipY, ['#ffffff', '#e6dfd0']), 0.045);
-    g.beginPath(); g.moveTo(-0.17, hipY + 0.04); g.lineTo(-0.185, shY + 0.07); g.quadraticCurveTo(-0.08, shY + 0.0, -0.02, shY + 0.02); g.lineTo(0.03, hipY + 0.04); g.closePath();
-    fs(g, lg(g, 0, shY, 0, hipY, ['#b5432a', '#7c2615']), 0.03);
-    g.fillStyle = '#f2c14e'; for (let q = 0; q < 4; q++) { circ(g, -0.1, shY + 0.1 + q * 0.085, 0.022); g.fill(); }
-    g.fillStyle = '#2b6e3b'; for (let q = 0; q < 3; q++) { circ(g, -0.04, shY + 0.14 + q * 0.085, 0.016); g.fill(); }
-    g.fillStyle = '#c4161c'; for (let q = 0; q < 5; q++) g.fillRect(0.02 + q * 0.024, shY + 0.03 + (q % 2) * 0.02, 0.018, 0.018);
-    rr(g, -0.2, hipY - 0.06, 0.4, 0.14, 0.03); fs(g, lg(g, 0, hipY - 0.06, 0, hipY + 0.08, ['#8a5a2b', '#4e3015']), 0.035);
-    g.fillStyle = '#f2c14e'; for (let q = 0; q < 5; q++) { circ(g, -0.15 + q * 0.075, hipY + 0.01, 0.018); g.fill(); }
-    // head (shared sprite from art.js) at neck base
-    const hs = R.head; g.save(); g.translate(0.04, shY + 0.02); g.rotate(st === 'dead' ? 0.3 : -lean * 0.4 + (air ? -0.05 : 0)); const sc = 0.92 / hs.px; g.scale(sc, sc); g.drawImage(hs.c, -hs.ox * hs.px, -hs.oy * hs.px); g.restore();
-    arm(1, '#f7f3ea');
+    arm(0); leg(0, PANTS_D);
+    leg(1, PANTS);
+    // hips / trousers top under the belt
+    rr(g, -0.18, hipY - 0.04, 0.36, 0.14, 0.04); fs(g, PANTS, 0.04);
+    // torso: beige knitted vest over the striped telnyashka
+    const vest = () => { g.beginPath(); g.moveTo(-0.19, hipY + 0.02); g.lineTo(-0.21, shY + 0.07); g.quadraticCurveTo(-0.2, shY - 0.03, -0.1, shY - 0.04); g.lineTo(0.1, shY - 0.04); g.quadraticCurveTo(0.2, shY - 0.03, 0.21, shY + 0.07); g.lineTo(0.19, hipY + 0.02); g.closePath(); };
+    vest(); fs(g, lg(g, -0.2, shY, 0.2, hipY, ['#d9a878', '#c08c5c', '#9c6a40']), 0.045);
+    // V-neck opening showing the striped shirt
+    g.save(); vest(); g.clip();
+    g.beginPath(); g.moveTo(-0.07, shY - 0.05); g.lineTo(0.0, shY + 0.17); g.lineTo(0.09, shY - 0.05); g.closePath(); fs(g, STRIPE_W, 0.025);
+    g.strokeStyle = STRIPE_B; g.lineWidth = 0.018; for (let q = 0; q < 3; q++) { const yy = shY + 0.0 + q * 0.05; g.beginPath(); g.moveTo(-0.06 + q * 0.012, yy); g.lineTo(0.08 - q * 0.012, yy); g.stroke(); }
+    // knit ribbing: vertical cable lines
+    g.lineWidth = 0.016;
+    for (let q = 0; q < 7; q++) { const xx = -0.18 + q * 0.058; g.strokeStyle = q % 2 ? 'rgba(90,55,25,0.35)' : 'rgba(255,225,190,0.35)'; g.beginPath(); g.moveTo(xx, shY + (xx > -0.08 && xx < 0.1 ? 0.12 : 0.02)); g.lineTo(xx + 0.005, hipY - 0.02); g.stroke(); }
+    // side shading
+    g.fillStyle = 'rgba(60,35,15,0.22)'; g.fillRect(-0.22, shY - 0.06, 0.07, 0.6); g.fillStyle = 'rgba(255,235,210,0.18)'; g.fillRect(0.1, shY - 0.06, 0.05, 0.6);
+    // bottom ribbed hem
+    g.fillStyle = 'rgba(80,50,25,0.35)'; g.fillRect(-0.22, hipY - 0.03, 0.44, 0.05);
+    g.restore();
+    // wide black belt with a metal buckle (over vest hem)
+    rr(g, -0.2, hipY - 0.035, 0.4, 0.1, 0.02); fs(g, lg(g, 0, hipY - 0.035, 0, hipY + 0.065, ['#3a3a3e', '#17171a']), 0.03);
+    rr(g, 0.0, hipY - 0.045, 0.09, 0.12, 0.015); fs(g, '#b9bcc2', 0.022); g.fillStyle = '#3a3a3e'; g.fillRect(0.035, hipY - 0.02, 0.02, 0.07);
+    // head: painted driver sprite (origin = neck anchor), bobs with the body, tilts a little against the lean / in the air
+    const D = HC.drv;
+    g.save(); g.translate(0.02, shY + 0.0); g.rotate(st === 'dead' ? 0.3 : -lean * 0.4 + (air ? -0.06 : 0) + (run ? Math.sin(P.ph * 2) * 0.025 : 0));
+    if (D && D.ready) {
+      const hk = 0.00195; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.scale(hk, hk); g.drawImage(D.head, -HC.DRV_HEAD_A[0], -HC.DRV_HEAD_A[1]);
+    } else fallbackHead(g);
+    g.restore();
+    arm(1);
   };
-
   // ================= small sprites =================
   let SP = null;
   function sprites() {
